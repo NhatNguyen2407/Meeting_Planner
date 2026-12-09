@@ -1,0 +1,104 @@
+export interface TimeRange {
+  start_time: string
+  end_time: string
+}
+
+export const ALL_DAY: TimeRange = { start_time: '00:00', end_time: '24:00' }
+
+export const PRESETS = [
+  { id: 'morning', label: 'Sáng', start_time: '06:00', end_time: '12:00' },
+  { id: 'afternoon', label: 'Chiều', start_time: '12:00', end_time: '17:00' },
+  { id: 'evening', label: 'Tối', start_time: '17:00', end_time: '21:00' },
+  { id: 'night', label: 'Đêm', start_time: '21:00', end_time: '24:00' },
+] as const
+
+export function parseTime(time: string): number {
+  if (time === '24:00') return 1440
+  if (!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time)) return NaN
+
+  return Number(time.slice(0, 2)) * 60 + Number(time.slice(3))
+}
+
+export function formatTime(minutes: number): string {
+  const hours = String(Math.floor(minutes / 60)).padStart(2, '0')
+  const remainder = String(minutes % 60).padStart(2, '0')
+  return `${hours}:${remainder}`
+}
+
+export function isValidRange({ start_time, end_time }: TimeRange): boolean {
+  return parseTime(start_time) < parseTime(end_time)
+}
+
+export function rangesOverlap(left: TimeRange, right: TimeRange): boolean {
+  return (
+    isValidRange(left) &&
+    isValidRange(right) &&
+    left.start_time < right.end_time &&
+    right.start_time < left.end_time
+  )
+}
+
+export function mergeRanges(ranges: readonly TimeRange[]): TimeRange[] {
+  const sorted = ranges
+    .filter(isValidRange)
+    .sort((left, right) => left.start_time.localeCompare(right.start_time))
+  const merged: TimeRange[] = []
+
+  for (const { start_time, end_time } of sorted) {
+    const previous = merged[merged.length - 1]
+    if (!previous || previous.end_time < start_time) {
+      merged.push({ start_time, end_time })
+    } else if (previous.end_time < end_time) {
+      previous.end_time = end_time
+    }
+  }
+
+  return merged
+}
+
+export function formatDate(date: Date): string {
+  const year = String(date.getFullYear()).padStart(4, '0')
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+
+export function parseDate(value: string): Date {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return new Date(NaN)
+  const [year, month, day] = value.split('-').map(Number)
+  const date = new Date(0)
+  date.setFullYear(year, month - 1, day)
+  date.setHours(0, 0, 0, 0)
+  return formatDate(date) === value ? date : new Date(NaN)
+}
+
+export function monthCalendar(year: number, monthIndex: number): string[] {
+  const first = new Date(0)
+  first.setFullYear(year, monthIndex, 1)
+  first.setHours(0, 0, 0, 0)
+
+  const last = new Date(first)
+  last.setMonth(first.getMonth() + 1, 0)
+  const offset = (first.getDay() + 6) % 7
+  const length = Math.max(35, Math.ceil((offset + last.getDate()) / 7) * 7)
+
+  return Array.from({ length }, (_, index) => {
+    const date = new Date(first)
+    date.setDate(1 + index - offset)
+    return formatDate(date)
+  })
+}
+
+export function datesBetween(start: string, end: string): string[] {
+  const current = parseDate(start)
+  const last = parseDate(end)
+  const dates: string[] = []
+
+  while (current <= last) {
+    dates.push(formatDate(current))
+    current.setDate(current.getDate() + 1)
+    current.setHours(0, 0, 0, 0)
+  }
+
+  return dates
+}
