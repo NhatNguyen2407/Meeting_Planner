@@ -10,12 +10,13 @@ import './index.css'
 function App() {
   return (
     <>
+      <a href="#main-content" className="skip-link">Đến nội dung</a>
       <header className="site-header">
         <div className="shell site-header-inner">
           <Link to="/" className="brand">
             <span className="brand-mark" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-                <rect x="4" y="6" width="16" height="15" rx="3" /><path d="M8 3.5v5m8-5v5M4 11h16m-11 4 2 2 4-4" />
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <rect x="3.5" y="5.5" width="17" height="15" rx="3" /><path d="M8 3.5v4m8-4v4M3.5 10.5h17m-11.5 5 2 2 4-4" />
               </svg>
             </span>
             <span>Hangout Planner</span>
@@ -24,17 +25,17 @@ function App() {
         </div>
       </header>
       {storage.isLocal && (
-        <div className="shell">
-          <p role="status" className="local-banner">
-            <span aria-hidden="true" className="local-dot" />
-            <span><strong>Chế độ cục bộ</strong><span className="local-separator" aria-hidden="true"> · </span>Dữ liệu không đồng bộ giữa các thiết bị.<span lang="en" className="local-detail"> Local mode: data does not sync across devices.</span></span>
-          </p>
+        <div className="local-banner">
+          <div className="shell local-banner-inner" role="status">
+            <span className="local-label">Chế độ cục bộ</span>
+            <span lang="en">Local mode: data does not sync across devices.</span>
+          </div>
         </div>
       )}
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/g/:id" element={<Group />} />
-        <Route path="*" element={<main className="shell py-10"><section className="panel p-6"><h1 className="section-title">Không tìm thấy trang</h1><Link className="button mt-4" to="/">Về trang chủ</Link></section></main>} />
+        <Route path="*" element={<main id="main-content" tabIndex={-1} className="shell py-10"><h1 className="section-title">Không tìm thấy trang</h1><Link className="button mt-4" to="/">Về trang chủ</Link></main>} />
       </Routes>
     </>
   )

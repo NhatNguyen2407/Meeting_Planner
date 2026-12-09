@@ -6,7 +6,6 @@ import type { AvailabilityEdit } from './DayEditor'
 
 type MyCalendarProps = {
   memberId: string
-  memberName: string
   availability: readonly AvailabilityRow[]
   onChange: (dates: string[], ranges: AvailabilityEdit[]) => Promise<void>
 }
@@ -23,12 +22,17 @@ const WEEKDAYS = [
 
 const DAY_LABEL = new Intl.DateTimeFormat('vi-VN', { dateStyle: 'full' })
 const SHORT_DATE = new Intl.DateTimeFormat('vi-VN', { day: 'numeric', month: 'numeric', year: 'numeric' })
+const STATUS_MARKERS: Record<AvailabilityStatus, string> = {
+  free: 'rounded-full bg-current',
+  busy: 'rounded-[1px] bg-current',
+  unsure: 'rotate-45 rounded-[1px] border border-current',
+}
 
 function statusLabel(status: AvailabilityStatus) {
   return STATUS_OPTIONS.find(({ value }) => value === status)?.label
 }
 
-export default function MyCalendar({ memberId, memberName, availability, onChange }: MyCalendarProps) {
+export default function MyCalendar({ memberId, availability, onChange }: MyCalendarProps) {
   const today = formatDate(new Date())
   const [month, setMonth] = useState(() => parseDate(today))
   const [selection, setSelection] = useState<[string, string]>([today, today])
@@ -90,28 +94,27 @@ export default function MyCalendar({ memberId, memberName, availability, onChang
 
   return (
     <section aria-labelledby="calendar-heading">
-      <header className="mb-5 sm:mb-6">
+      <header className="mb-3 sm:mb-4">
         <h2 id="calendar-heading" className="section-title">Lịch của tôi</h2>
-        <p className="muted mt-1 text-sm">{memberName}, chọn ngày để cập nhật thời gian rảnh của bạn.</p>
       </header>
 
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)] lg:gap-5">
-        <section className="panel min-w-0 p-2 sm:p-5" aria-labelledby="calendar-month">
-          <div className="flex items-center justify-between gap-2 px-1 pb-3 sm:px-0">
-            <h3 id="calendar-month" className="text-lg font-bold sm:text-xl" aria-live="polite">Tháng {monthIndex + 1}, {year}</h3>
-            <div className="flex gap-1.5">
-              <button type="button" className="button grid size-11 min-w-0 place-items-center px-0 text-xl leading-none" aria-label="Tháng trước" onClick={() => changeMonth(-1)}>
-                <span aria-hidden="true">‹</span>
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:gap-5">
+        <section className="panel min-w-0" aria-labelledby="calendar-month">
+          <div className="flex items-center justify-between gap-2 px-3 py-2 sm:px-4">
+            <h3 id="calendar-month" className="text-base font-semibold tabular-nums" aria-live="polite">Tháng {monthIndex + 1}, {year}</h3>
+            <div className="flex gap-1">
+              <button type="button" className="button size-11 min-w-0 px-0" aria-label="Tháng trước" onClick={() => changeMonth(-1)}>
+                <span className="size-2 rotate-45 border-b-[1.5px] border-l-[1.5px]" aria-hidden="true" />
               </button>
-              <button type="button" className="button grid size-11 min-w-0 place-items-center px-0 text-xl leading-none" aria-label="Tháng sau" onClick={() => changeMonth(1)}>
-                <span aria-hidden="true">›</span>
+              <button type="button" className="button size-11 min-w-0 px-0" aria-label="Tháng sau" onClick={() => changeMonth(1)}>
+                <span className="size-2 -rotate-45 border-r-[1.5px] border-b-[1.5px]" aria-hidden="true" />
               </button>
             </div>
           </div>
 
-          <div className="grid grid-cols-7 gap-0.5 sm:gap-1.5" aria-label="Lịch tháng">
+          <div className="grid grid-cols-7 gap-px border-y border-[var(--line)] bg-[var(--line)]" aria-label="Lịch tháng">
             {WEEKDAYS.map(([short, full]) => (
-              <div key={short} aria-label={full} className="pb-1 text-center text-[11px] font-semibold text-[var(--muted)] sm:text-xs">{short}</div>
+              <div key={short} aria-label={full} className="bg-[var(--surface-soft)] py-2 text-center text-xs font-medium text-[var(--muted)]">{short}</div>
             ))}
             {days.map((date) => {
               const inMonth = date.startsWith(monthPrefix)
@@ -128,22 +131,19 @@ export default function MyCalendar({ memberId, memberName, availability, onChang
                   aria-pressed={selected && inMonth}
                   aria-current={date === today ? 'date' : undefined}
                   onClick={() => selectDay(date)}
-                  className="flex min-h-12 min-w-0 flex-col items-center justify-start gap-1 overflow-hidden rounded-lg border border-[var(--line)] bg-[var(--surface)] px-0.5 py-1.5 text-xs font-semibold transition enabled:hover:border-[var(--accent)] disabled:opacity-40 aria-pressed:border-[var(--accent)] aria-pressed:bg-[var(--accent-soft)] sm:min-h-[4.1rem] sm:items-start sm:rounded-xl sm:px-1.5 sm:py-1.5 sm:text-sm"
+                  className="flex min-h-11 min-w-0 flex-col items-center gap-1 bg-[var(--surface)] px-0.5 py-1.5 text-sm tabular-nums transition-colors enabled:hover:bg-[var(--surface-soft)] focus-visible:outline-offset-[-2px] disabled:bg-[var(--surface-soft)] disabled:text-[var(--muted)] aria-pressed:bg-[var(--accent-soft)] aria-pressed:font-semibold aria-pressed:text-[var(--accent)] aria-pressed:hover:bg-[var(--accent-soft)] sm:min-h-15 sm:items-start sm:px-2"
                 >
-                  <span className={`grid size-6 shrink-0 place-items-center rounded-full ${date === today ? 'bg-[var(--accent)] text-[var(--on-accent,#fff)]' : ''}`}>
+                  <span className={`grid size-6 shrink-0 place-items-center rounded-md ${date === today ? 'bg-[var(--accent)] font-semibold text-[var(--on-accent,#fff)]' : ''}`}>
                     {Number(date.slice(-2))}
                   </span>
                   {statuses.length > 0 && (
-                    <span className="flex max-w-full items-center gap-0.5 sm:px-1" aria-hidden="true">
+                    <span className="flex items-center gap-1 sm:pl-1.5" aria-hidden="true">
                       {statuses.map((status) => (
                         <span
                           key={status}
-                          className="flex min-w-0 items-center gap-1 rounded-full px-0.5 sm:px-1.5 sm:py-0.5"
-                          style={{ color: `var(--${status})`, backgroundColor: `var(--${status}-soft)` }}
-                        >
-                          <span className="size-1.5 shrink-0 rounded-full bg-current" />
-                          {statuses.length === 1 && <span className="hidden truncate text-[10px] leading-3 xl:block">{statusLabel(status)}</span>}
-                        </span>
+                          className={`size-1.5 shrink-0 ${STATUS_MARKERS[status]}`}
+                          style={{ color: `var(--${status})` }}
+                        />
                       ))}
                     </span>
                   )}
@@ -152,36 +152,35 @@ export default function MyCalendar({ memberId, memberName, availability, onChang
             })}
           </div>
 
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-[var(--line)] pt-2.5 sm:mt-4 sm:pt-3">
-            <ul className="flex flex-wrap gap-x-3 gap-y-1.5 px-1 text-xs text-[var(--muted)] sm:px-0" aria-label="Chú thích trạng thái">
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 px-3 py-2.5 sm:px-4">
+            <ul className="flex flex-wrap gap-x-3 gap-y-1.5 text-xs text-[var(--muted)]" aria-label="Chú thích trạng thái">
               {STATUS_OPTIONS.map(({ value, label }) => (
                 <li key={value} className="flex items-center gap-1.5">
-                  <span className="size-2 rounded-full" aria-hidden="true" style={{ backgroundColor: `var(--${value})` }} />
+                  <span className={`size-2 ${STATUS_MARKERS[value]}`} aria-hidden="true" style={{ color: `var(--${value})` }} />
                   {label}
                 </li>
               ))}
             </ul>
             <button
               type="button"
-              className="button min-h-11 text-xs whitespace-nowrap aria-pressed:border-[var(--accent)] aria-pressed:bg-[var(--accent-soft)] aria-pressed:text-[var(--accent)] sm:text-sm"
+              className="button min-h-11 px-2.5 text-xs whitespace-nowrap aria-pressed:border-[var(--accent)] aria-pressed:bg-[var(--accent-soft)] aria-pressed:text-[var(--accent)] sm:px-3 sm:text-sm"
               aria-pressed={rangeMode}
               onClick={toggleRangeMode}
             >
               Chọn nhiều ngày
             </button>
+            {rangeMode && (
+              <p className="w-full text-xs text-[var(--muted)]" aria-live="polite">
+                {anchor ? 'Chọn ngày kết thúc.' : 'Chọn ngày bắt đầu, rồi chọn ngày kết thúc.'}
+              </p>
+            )}
           </div>
-          {rangeMode && (
-            <p className="mt-2 px-1 text-xs font-medium text-[var(--accent)] sm:px-0" aria-live="polite">
-              {anchor ? 'Chọn ngày kết thúc khoảng ngày.' : 'Chọn ngày bắt đầu, rồi chọn ngày kết thúc.'}
-            </p>
-          )}
         </section>
 
         <div ref={editor} className="min-w-0 scroll-mb-24">
           {anchor ? (
-            <section className="panel p-5 sm:p-6">
-              <h3 className="text-lg font-bold">Chọn ngày kết thúc</h3>
-              <p className="muted mt-1 text-sm">Ngày bắt đầu {SHORT_DATE.format(parseDate(anchor))}</p>
+            <section className="panel p-3.5 sm:p-4">
+              <h3 className="text-base font-semibold">Từ ngày {SHORT_DATE.format(parseDate(anchor))}</h3>
             </section>
           ) : (
             <DayEditor

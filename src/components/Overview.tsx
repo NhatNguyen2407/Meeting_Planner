@@ -16,10 +16,10 @@ const timeFilters = [
   { id: 'custom', label: 'Tùy chỉnh' },
 ]
 const heatColors = [
-  'var(--surface-soft)',
-  'color-mix(in srgb, var(--free) 12%, var(--surface))',
-  'color-mix(in srgb, var(--free) 21%, var(--surface))',
-  'color-mix(in srgb, var(--free) 32%, var(--surface))',
+  'var(--surface)',
+  'var(--free-soft)',
+  'color-mix(in srgb, var(--free) 17%, var(--surface))',
+  'color-mix(in srgb, var(--free) 29%, var(--surface))',
 ]
 
 interface OverviewProps {
@@ -44,12 +44,12 @@ export default function Overview({ members, availability, onPlan }: OverviewProp
   const filterStart = dateStart || firstDay
   const filterEnd = dateEnd || lastDay
   const today = formatDate(new Date())
-  const window = timeFilter === 'custom' ? customWindow : PRESETS.find((preset) => preset.id === timeFilter) ?? ALL_DAY
+  const activeWindow = timeFilter === 'custom' ? customWindow : PRESETS.find((preset) => preset.id === timeFilter) ?? ALL_DAY
   const memberIds = members.map((member) => member.id)
   const candidateDates = [...new Set(availability
     .filter((row) => row.status === 'free' && row.date >= filterStart && row.date <= filterEnd)
     .map((row) => row.date))]
-  const bestDays = rankBestDays(availability, memberIds, candidateDates, window, minPeople)
+  const bestDays = rankBestDays(availability, memberIds, candidateDates, activeWindow, minPeople)
 
   function changeMonth(offset: number) {
     const next = new Date(year, monthIndex + offset, 1)
@@ -72,37 +72,53 @@ export default function Overview({ members, availability, onPlan }: OverviewProp
     }))
   }
 
+  function selectDay(date: string, tapped: boolean) {
+    setSelectedDate(date)
+
+    if (tapped && window.matchMedia('(max-width: 1023px)').matches) {
+      requestAnimationFrame(() => document.getElementById('day-timeline')?.scrollIntoView({
+        block: 'nearest',
+        behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+      }))
+    }
+  }
+
   return (
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(19rem,0.56fr)] lg:items-start">
+    <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(18.5rem,0.46fr)] lg:items-start">
       <div className="min-w-0 space-y-4">
-        <section className="panel min-w-0 p-4 sm:p-6" aria-labelledby="heatmap-heading">
-          <h2 id="heatmap-heading" className="section-title">Lịch rảnh của nhóm</h2>
-          <fieldset className="mt-4 min-w-0">
-            <legend className="mb-2 text-sm font-semibold">Khung giờ</legend>
-            <div className="flex flex-wrap gap-2">
-              {timeFilters.map((filter) => (
-                <button
-                  key={filter.id}
-                  type="button"
-                  className={`min-h-11 rounded-xl border px-3 text-sm font-semibold transition-colors ${timeFilter === filter.id
-                    ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
-                    : 'border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] hover:bg-[var(--surface-soft)]'}`}
-                  aria-pressed={timeFilter === filter.id}
-                  onClick={() => setTimeFilter(filter.id)}
-                >
-                  {filter.label}
-                </button>
-              ))}
+        <section className="panel min-w-0 overflow-hidden" aria-labelledby="heatmap-heading">
+          <header className="border-b border-[var(--line)] px-3.5 py-3.5 sm:px-5">
+            <h2 id="heatmap-heading" className="section-title">Lịch rảnh của nhóm</h2>
+          </header>
+          <fieldset className="min-w-0 border-b border-[var(--line)] bg-[var(--surface-soft)] px-3.5 py-2.5 sm:px-5">
+            <legend className="sr-only">Khung giờ</legend>
+            <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
+              <span className="text-xs font-semibold muted" aria-hidden="true">Khung giờ</span>
+              <div className="grid w-full min-w-0 grid-cols-3 gap-1.5 sm:flex sm:w-auto sm:flex-wrap">
+                {timeFilters.map((filter) => (
+                  <button
+                    key={filter.id}
+                    type="button"
+                    className={`min-h-11 whitespace-nowrap rounded-lg border px-2.5 text-sm font-medium transition-colors sm:min-h-9 ${timeFilter === filter.id
+                      ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
+                      : 'border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--muted)]'}`}
+                    aria-pressed={timeFilter === filter.id}
+                    onClick={() => setTimeFilter(filter.id)}
+                  >
+                    {filter.label}
+                  </button>
+                ))}
+              </div>
             </div>
             {timeFilter === 'custom' && (
-              <div className="mt-3 grid grid-cols-2 gap-3">
-                <label className="grid gap-1 text-sm font-semibold">
+              <div className="mt-2.5 grid max-w-sm grid-cols-2 gap-2.5">
+                <label className="grid min-w-0 gap-1 text-xs font-semibold">
                   Bắt đầu
                   <select className="field min-w-0" value={customWindow.start_time} onChange={(event) => changeCustomStart(event.target.value)}>
                     {quarterHours.slice(0, -1).map((time) => <option key={time}>{time}</option>)}
                   </select>
                 </label>
-                <label className="grid gap-1 text-sm font-semibold">
+                <label className="grid min-w-0 gap-1 text-xs font-semibold">
                   Kết thúc
                   <select className="field min-w-0" value={customWindow.end_time} onChange={(event) => changeCustomEnd(event.target.value)}>
                     {quarterHours.slice(1).map((time) => <option key={time}>{time}</option>)}
@@ -112,69 +128,77 @@ export default function Overview({ members, availability, onPlan }: OverviewProp
             )}
           </fieldset>
 
-          <div className="mt-5 flex items-center justify-between border-t border-[var(--line)] pt-4">
-            <h3 className="text-base font-bold first-letter:uppercase sm:text-lg" aria-live="polite">{monthLabel.format(month)}</h3>
-            <div className="flex gap-1.5">
-              <button className="button size-11 !p-0 text-xl" type="button" aria-label="Tháng trước" onClick={() => changeMonth(-1)}>
-                <span aria-hidden="true">‹</span>
-              </button>
-              <button className="button size-11 !p-0 text-xl" type="button" aria-label="Tháng sau" onClick={() => changeMonth(1)}>
-                <span aria-hidden="true">›</span>
-              </button>
-            </div>
-          </div>
-
-          <div className="mt-3 grid grid-cols-7 gap-1 sm:gap-2">
-            {weekdayLabels.map((day) => <div key={day} className="py-1 text-center text-xs font-semibold muted">{day}</div>)}
-            {monthCalendar(year, monthIndex).map((date) => {
-              const inMonth = date >= firstDay && date <= lastDay
-              const dayNumber = Number(date.slice(-2))
-              if (!inMonth) {
-                return <span key={date} className="min-h-11 pt-1.5 text-center text-xs muted opacity-55 sm:pt-2" aria-hidden="true">{dayNumber}</span>
-              }
-              const count = countFreePeople(availability, memberIds, date, window)
-              const intensity = count === 0 ? 0 : Math.ceil((count / members.length) * 3)
-              const selected = selectedDate === date
-              return (
-                <button
-                  key={date}
-                  type="button"
-                  className={`grid min-h-12 min-w-0 place-content-center gap-0.5 rounded-xl border px-0.5 text-center leading-tight transition-shadow hover:ring-1 hover:ring-[var(--accent)] sm:min-h-15 ${selected ? 'border-[var(--accent)] ring-1 ring-[var(--accent)]' : 'border-transparent'}`}
-                  style={{ backgroundColor: heatColors[intensity] }}
-                  aria-label={`${longDate.format(parseDate(date))}, ${count} trên ${members.length} người rảnh`}
-                  aria-controls="day-timeline"
-                  aria-pressed={selected}
-                  aria-current={date === today ? 'date' : undefined}
-                  onClick={() => setSelectedDate(date)}
-                >
-                  <span className={`text-xs font-bold sm:text-sm ${date === today ? 'text-[var(--accent)]' : ''}`}>{dayNumber}</span>
-                  <span className={`text-[0.625rem] font-semibold tabular-nums sm:text-xs ${count > 0 ? 'text-[var(--ink)]' : 'muted'}`}>
-                    {count}/{members.length}
-                  </span>
+          <div className="px-3.5 pb-3.5 pt-2.5 sm:px-5 sm:pb-4">
+            <div className="mb-2 flex items-center justify-between gap-3">
+              <h3 className="text-sm font-semibold first-letter:uppercase sm:text-base" aria-live="polite">{monthLabel.format(month)}</h3>
+              <div className="flex gap-1.5">
+                <button className="button size-11 !p-0" type="button" aria-label="Tháng trước" onClick={() => changeMonth(-1)}>
+                  <span className="text-xl leading-none" aria-hidden="true">‹</span>
                 </button>
-              )
-            })}
-          </div>
+                <button className="button size-11 !p-0" type="button" aria-label="Tháng sau" onClick={() => changeMonth(1)}>
+                  <span className="text-xl leading-none" aria-hidden="true">›</span>
+                </button>
+              </div>
+            </div>
 
-          <p className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs muted">
-            <span>Số người rảnh trong cả khung giờ</span>
-            <span className="flex items-center gap-1" aria-hidden="true">
-              Ít
-              {heatColors.map((color) => <span key={color} className="size-3 rounded-sm" style={{ backgroundColor: color }} />)}
-              Nhiều
-            </span>
-          </p>
+            <div className="overflow-hidden rounded-lg border border-[var(--line)]">
+              <div className="grid grid-cols-7 border-b border-[var(--line)] bg-[var(--surface-soft)]">
+                {weekdayLabels.map((day) => <div key={day} className="py-2 text-center text-xs font-semibold muted">{day}</div>)}
+              </div>
+              <div className="grid grid-cols-7 gap-px bg-[var(--line)]">
+                {monthCalendar(year, monthIndex).map((date) => {
+                  const inMonth = date >= firstDay && date <= lastDay
+                  const dayNumber = Number(date.slice(-2))
+                  if (!inMonth) {
+                    return <span key={date} className="min-h-12 bg-[var(--surface-soft)] px-1.5 pt-1.5 text-xs tabular-nums muted sm:min-h-14 sm:p-2" aria-hidden="true">{dayNumber}</span>
+                  }
+                  const count = countFreePeople(availability, memberIds, date, activeWindow)
+                  const intensity = count === 0 ? 0 : Math.ceil((count / members.length) * 3)
+                  const selected = selectedDate === date
+                  return (
+                    <button
+                      key={date}
+                      type="button"
+                      className={`flex min-h-12 min-w-0 flex-col items-start justify-between px-1.5 py-1.5 text-left leading-tight tabular-nums transition-shadow focus-visible:-outline-offset-2 sm:min-h-14 sm:p-2 ${selected
+                        ? 'shadow-[inset_0_0_0_2px_var(--accent)]'
+                        : 'hover:shadow-[inset_0_0_0_1px_var(--accent)]'}`}
+                      style={{ backgroundColor: heatColors[intensity] }}
+                      aria-label={`${longDate.format(parseDate(date))}, ${count} trên ${members.length} người rảnh`}
+                      aria-controls="day-timeline"
+                      aria-pressed={selected}
+                      aria-current={date === today ? 'date' : undefined}
+                      onClick={(event) => selectDay(date, event.detail !== 0)}
+                    >
+                      <span className={`text-xs font-semibold sm:text-sm ${date === today ? 'text-[var(--accent)]' : ''}`}>{dayNumber}</span>
+                      <span className={`max-w-full truncate text-[0.6875rem] font-medium sm:text-xs ${count > 0 ? 'text-[var(--free)]' : 'muted'}`}>
+                        {count}/{members.length}
+                      </span>
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+
+            <p className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs muted">
+              <span>Rảnh trọn khung giờ</span>
+              <span className="flex items-center gap-1" aria-hidden="true">
+                Ít
+                {heatColors.map((color) => <span key={color} className="size-3 rounded-xs border border-[var(--line)]" style={{ backgroundColor: color }} />)}
+                Nhiều
+              </span>
+            </p>
+          </div>
         </section>
         <DayTimeline date={selectedDate} members={members} availability={availability} />
       </div>
 
-      <section className="panel min-w-0 p-4 sm:p-6" aria-labelledby="best-days-heading">
-        <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
+      <section className="panel min-w-0 overflow-hidden" aria-labelledby="best-days-heading">
+        <header className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1 border-b border-[var(--line)] px-3.5 py-3.5 sm:px-4">
           <h2 id="best-days-heading" className="section-title">Ngày phù hợp nhất</h2>
-          <span className="text-xs font-semibold tabular-nums muted">Khung giờ {window.start_time}–{window.end_time}</span>
-        </div>
-        <div className="mt-4 space-y-3">
-          <label className="grid gap-1 text-sm font-semibold">
+          <span className="text-xs font-medium tabular-nums muted">{activeWindow.start_time}–{activeWindow.end_time}</span>
+        </header>
+        <div className="space-y-2.5 border-b border-[var(--line)] px-3.5 py-3 sm:px-4">
+          <label className="grid min-w-0 gap-1 text-xs font-semibold">
             Số người rảnh tối thiểu
             <select className="field min-w-0" value={minPeople} onChange={(event) => setMinPeople(Number(event.target.value))}>
               {Array.from({ length: Math.max(members.length, 1) }, (_, index) => (
@@ -183,34 +207,34 @@ export default function Overview({ members, availability, onPlan }: OverviewProp
             </select>
           </label>
           <div className="grid grid-cols-2 gap-2.5">
-            <label className="grid min-w-0 gap-1 text-sm font-semibold">
+            <label className="grid min-w-0 gap-1 text-xs font-semibold">
               Từ ngày
               <input className="field min-w-0 w-full" type="date" value={filterStart} onChange={(event) => setDateStart(event.target.value)} />
             </label>
-            <label className="grid min-w-0 gap-1 text-sm font-semibold">
+            <label className="grid min-w-0 gap-1 text-xs font-semibold">
               Đến ngày
               <input className="field min-w-0 w-full" type="date" value={filterEnd} onChange={(event) => setDateEnd(event.target.value)} />
             </label>
           </div>
         </div>
         {filterStart > filterEnd && (
-          <p className="mt-4 text-sm text-[var(--busy)]" role="alert">Ngày kết thúc cần từ ngày bắt đầu trở đi.</p>
+          <p className="px-3.5 py-3 text-sm text-[var(--busy)] sm:px-4" role="alert">Ngày kết thúc cần từ ngày bắt đầu trở đi.</p>
         )}
         {filterStart <= filterEnd && (bestDays.length === 0 ? (
-          <p className="mt-4 rounded-xl bg-[var(--surface-soft)] p-3 text-sm muted" aria-live="polite">Chưa có ngày nào đủ người rảnh trong khung giờ này.</p>
+          <p className="px-3.5 py-4 text-sm muted sm:px-4" aria-live="polite">Chưa có ngày nào đủ người rảnh trong khung giờ này.</p>
         ) : (
-          <ol className="mt-4 max-h-[32rem] space-y-2 overflow-y-auto" aria-label="Các ngày theo số người rảnh">
+          <ol className="max-h-[32rem] divide-y divide-[var(--line)] overflow-y-auto" aria-label="Các ngày theo số người rảnh">
             {bestDays.map(({ date, freeCount }) => (
-              <li key={date} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--line)] p-2.5">
-                <div>
-                  <p className="text-sm font-bold first-letter:uppercase" title={longDate.format(parseDate(date))}>{bestDayLabel.format(parseDate(date))}</p>
-                  <p className="text-xs font-semibold tabular-nums text-[var(--free)]">{freeCount}/{members.length} người rảnh</p>
+              <li key={date} className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 px-3.5 py-2.5 sm:px-4">
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold first-letter:uppercase" title={longDate.format(parseDate(date))}>{bestDayLabel.format(parseDate(date))}</p>
+                  <p className="text-xs font-medium tabular-nums text-[var(--free)]">{freeCount}/{members.length} người rảnh</p>
                 </div>
                 <button
                   type="button"
-                  className="button text-sm"
+                  className="button shrink-0 whitespace-nowrap !px-2.5 text-sm"
                   aria-label={`Lên lịch hẹn ${longDate.format(parseDate(date))}`}
-                  onClick={() => onPlan(date, window)}
+                  onClick={() => onPlan(date, activeWindow)}
                 >
                   Lên lịch hẹn
                 </button>

@@ -31,7 +31,6 @@ export default function WhoAreYou({ members, onSelect, onAdd, onCancel }: Props)
   return (
     <section className="panel identity-panel" aria-labelledby="identity-heading">
       <h2 className="section-title" id="identity-heading">Bạn là ai?</h2>
-      <p className="muted mt-2 text-sm">{members.length > 0 ? 'Chọn tên của bạn hoặc thêm tên mới.' : 'Thêm tên để bắt đầu chia sẻ lịch rảnh với nhóm.'}</p>
       {members.length > 0 && (
         <ul className="identity-list">
           {members.map((member) => (
@@ -48,7 +47,7 @@ export default function WhoAreYou({ members, onSelect, onAdd, onCancel }: Props)
       <form className="identity-form" onSubmit={addPerson}>
         <label htmlFor="person-name" className="block text-sm font-semibold">Tên của bạn</label>
         <div className="create-form-row">
-          <input className="field w-full" id="person-name" value={name} onChange={(event) => setName(event.currentTarget.value)} placeholder="Nhập tên" maxLength={80} required />
+          <input className="field w-full" id="person-name" value={name} onChange={(event) => setName(event.currentTarget.value)} autoComplete="nickname" maxLength={80} required />
           <button className="button button-primary" type="submit" disabled={adding || !name.trim()}>{adding ? 'Đang thêm…' : 'Thêm tên'}</button>
         </div>
         {error && <p role="alert" className="text-sm text-[var(--busy)]">Chưa thêm được tên. Vui lòng thử lại.</p>}

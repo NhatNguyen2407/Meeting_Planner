@@ -124,7 +124,7 @@ function GroupWorkspace({ id }: { id: string }) {
 
   if (!data) {
     return (
-      <main className="shell py-10 sm:py-14">
+      <main id="main-content" tabIndex={-1} className="shell py-10 sm:py-14">
         <section className="panel max-w-lg p-6 sm:p-8">
           {loadError ? (
             <><h1 className="section-title">Chưa tải được nhóm</h1><p className="muted mt-2">Kiểm tra kết nối rồi thử lại.</p><button type="button" className="button button-primary mt-5" onClick={() => void load(true)}>Thử lại</button></>
@@ -177,11 +177,11 @@ function GroupWorkspace({ id }: { id: string }) {
 
   return (
     <>
-      <main className="shell group-main">
+      <main id="main-content" tabIndex={-1} className="shell group-main">
         <div className="group-heading">
           <div className="min-w-0">
             <h1 className="group-title">{data.group.name}</h1>
-            <p className="group-members"><TabIcon tab="overview" /> {data.members.length} thành viên</p>
+            <p className="group-members">{data.members.length} thành viên</p>
           </div>
           <div className="group-actions">
             {currentMember && !choosing && (
@@ -203,7 +203,7 @@ function GroupWorkspace({ id }: { id: string }) {
           <WhoAreYou members={data.members} onSelect={choosePerson} onAdd={addPerson} onCancel={currentMember ? () => setChoosing(false) : undefined} />
         ) : (
           <>
-            {tab === 'calendar' && <MyCalendar key={currentMember.id} memberId={currentMember.id} memberName={currentMember.name} availability={data.availability} onChange={changeAvailability} />}
+            {tab === 'calendar' && <MyCalendar key={currentMember.id} memberId={currentMember.id} availability={data.availability} onChange={changeAvailability} />}
             {tab === 'overview' && <Overview members={data.members} availability={data.availability} onPlan={planHangout} />}
             {tab === 'events' && <Events events={data.events} members={data.members} rsvps={data.rsvps} memberId={currentMember.id} plan={plan} onPlanConsumed={() => setPlan(null)} onSave={saveEvent} onDelete={deleteEvent} onRsvp={setRsvp} />}
           </>

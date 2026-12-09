@@ -21,9 +21,9 @@ interface EventsProps {
 }
 
 const responses = [
-  { value: 'going', label: 'Sẽ đến', color: 'var(--free)', background: 'var(--free-soft)' },
-  { value: 'maybe', label: 'Có thể', color: 'var(--unsure)', background: 'var(--unsure-soft)' },
-  { value: 'cant', label: 'Không thể', color: 'var(--busy)', background: 'var(--busy-soft)' },
+  { value: 'going', label: 'Sẽ đến' },
+  { value: 'maybe', label: 'Có thể' },
+  { value: 'cant', label: 'Không thể' },
 ] as const
 
 const dateFormatter = new Intl.DateTimeFormat('vi-VN', {
@@ -32,6 +32,7 @@ const dateFormatter = new Intl.DateTimeFormat('vi-VN', {
   month: 'long',
   year: 'numeric',
 })
+const weekdayFormatter = new Intl.DateTimeFormat('vi-VN', { weekday: 'long' })
 
 function currentLocalTime() {
   const now = new Date()
@@ -113,26 +114,26 @@ function EventForm({ initial, isEditing, onCancel, onSubmit }: EventFormProps) {
   }
 
   return (
-    <section className="panel p-4 sm:p-6" aria-labelledby="event-form-title">
-      <h3 id="event-form-title" className="section-title mb-5">
+    <section className="panel" aria-labelledby="event-form-title">
+      <h3 id="event-form-title" className="border-b border-[var(--line)] px-4 py-3 text-base font-semibold sm:px-5">
         {isEditing ? 'Chỉnh sửa cuộc hẹn' : 'Cuộc hẹn mới'}
       </h3>
-      <form className="grid gap-4" onSubmit={submit}>
-        <label className="grid gap-1.5 text-sm font-semibold">
+      <form className="grid gap-4 px-4 py-4 sm:px-5" onSubmit={submit}>
+        <label className="grid gap-1 text-sm font-medium">
           Tên cuộc hẹn
           <input className="field w-full" value={draft.title} onChange={(event) => update('title', event.target.value)} placeholder="Ví dụ Cà phê cuối tuần" required />
         </label>
-        <label className="grid gap-1.5 text-sm font-semibold">
-          Ngày
-          <input className="field w-full min-w-0" type="date" min="0001-01-01" max="9999-12-31" value={draft.date} onChange={(event) => update('date', event.target.value)} required />
-        </label>
-        <div className="grid grid-cols-2 items-start gap-3 sm:gap-4">
-          <label className="grid min-w-0 gap-1.5 text-sm font-semibold">
+        <div className="grid grid-cols-2 items-start gap-3 sm:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)_minmax(0,1fr)] sm:gap-4">
+          <label className="col-span-2 grid min-w-0 gap-1 text-sm font-medium sm:col-span-1">
+            Ngày
+            <input className="field w-full min-w-0" type="date" min="0001-01-01" max="9999-12-31" value={draft.date} onChange={(event) => update('date', event.target.value)} required />
+          </label>
+          <label className="grid min-w-0 gap-1 text-sm font-medium">
             Giờ bắt đầu
             <input className="field w-full min-w-0" type="time" value={draft.start_time} onChange={(event) => update('start_time', event.target.value)} required />
           </label>
-          <div className="grid min-w-0 gap-1.5">
-            <label className="grid gap-1.5 text-sm font-semibold">
+          <div className="grid min-w-0 gap-1">
+            <label className="grid min-w-0 gap-1 text-sm font-medium">
               Giờ kết thúc
               {draft.end_time === '24:00' ? (
                 <input className="field w-full min-w-0" value="24:00" readOnly />
@@ -140,25 +141,27 @@ function EventForm({ initial, isEditing, onCancel, onSubmit }: EventFormProps) {
                 <input className="field w-full min-w-0" type="time" value={draft.end_time ?? ''} onChange={(event) => update('end_time', event.target.value || null)} />
               )}
             </label>
-            <button type="button" className="min-h-11 justify-self-start rounded-lg px-2 text-xs font-semibold text-[var(--accent)] hover:bg-[var(--accent-soft)]" onClick={() => update('end_time', draft.end_time === '24:00' ? null : '24:00')}>
+            <button type="button" className="min-h-11 justify-self-start rounded-lg px-1 text-left text-xs font-medium text-[var(--accent)] hover:bg-[var(--accent-soft)] sm:min-h-8" onClick={() => update('end_time', draft.end_time === '24:00' ? null : '24:00')}>
               {draft.end_time === '24:00' ? 'Bỏ giờ 24:00' : 'Kết thúc lúc 24:00'}
             </button>
           </div>
         </div>
-        <label className="grid gap-1.5 text-sm font-semibold">
-          Địa điểm
-          <input className="field w-full" value={draft.location} onChange={(event) => update('location', event.target.value)} />
-        </label>
-        <label className="grid gap-1.5 text-sm font-semibold">
-          Liên kết bản đồ
-          <input className="field w-full" type="url" value={draft.map_link ?? ''} onChange={(event) => update('map_link', event.target.value || null)} placeholder="https://" />
-        </label>
-        <label className="grid gap-1.5 text-sm font-semibold">
+        <div className="grid gap-3 sm:grid-cols-2 sm:gap-4">
+          <label className="grid min-w-0 gap-1 text-sm font-medium">
+            Địa điểm
+            <input className="field w-full" value={draft.location} onChange={(event) => update('location', event.target.value)} />
+          </label>
+          <label className="grid min-w-0 gap-1 text-sm font-medium">
+            Liên kết bản đồ
+            <input className="field w-full" type="url" value={draft.map_link ?? ''} onChange={(event) => update('map_link', event.target.value || null)} placeholder="https://" />
+          </label>
+        </div>
+        <label className="grid gap-1 text-sm font-medium">
           Ghi chú
           <textarea className="field w-full py-3" rows={3} value={draft.notes} onChange={(event) => update('notes', event.target.value)} />
         </label>
         {error && <p role="alert" className="text-sm text-[var(--busy)]">{error}</p>}
-        <div className="flex flex-wrap justify-end gap-2">
+        <div className="flex flex-wrap justify-end gap-2 border-t border-[var(--line)] pt-3">
           <button className="button" type="button" onClick={onCancel} disabled={isSaving}>Hủy</button>
           <button className="button button-primary" type="submit" disabled={isSaving}>
             {isSaving ? 'Đang lưu…' : 'Lưu cuộc hẹn'}
@@ -187,6 +190,7 @@ function EventCard({ event, members, rsvps, memberId, managementDisabled, onEdit
   const eventDate = parseDate(event.date)
   const validDate = !Number.isNaN(eventDate.getTime())
   const dateLabel = validDate ? dateFormatter.format(eventDate) : event.date
+  const showYear = validDate && eventDate.getFullYear() !== new Date().getFullYear()
   const mapLink = mapUrl(event.map_link)
   const eventResponses = rsvps.filter((rsvp) => rsvp.event_id === event.id)
   const myResponse = eventResponses.find((rsvp) => rsvp.member_id === memberId)?.response
@@ -204,26 +208,44 @@ function EventCard({ event, members, rsvps, memberId, managementDisabled, onEdit
   }
 
   return (
-    <article className="panel p-4 sm:p-5">
-      <div className="flex items-start gap-3 sm:gap-4">
-        {validDate && (
-          <div className="flex h-15 w-15 shrink-0 flex-col items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent)]" aria-hidden="true">
-            <span className="text-[10px] font-bold tracking-wider">THG {eventDate.getMonth() + 1}</span>
-            <span className="text-2xl leading-tight font-semibold tabular-nums">{eventDate.getDate()}</span>
-          </div>
-        )}
-        <div className="min-w-0 flex-1">
-          <h3 className="mb-1 text-lg leading-tight font-semibold break-words sm:text-xl">{event.title}</h3>
-          <p className="muted text-sm leading-relaxed"><span className="capitalize">{dateLabel}</span> · <span className="whitespace-nowrap tabular-nums">{event.start_time}{event.end_time && `–${event.end_time}`}</span></p>
-          {event.location && <p className="mt-1 text-sm break-words">{event.location}</p>}
-          {mapLink && <a className="inline-flex min-h-11 items-center text-sm font-semibold text-[var(--accent)] underline-offset-4 hover:underline" href={mapLink} target="_blank" rel="noopener noreferrer">Mở bản đồ <span aria-hidden="true">↗</span></a>}
-          {event.notes && <p className="muted mt-2 text-sm leading-relaxed break-words whitespace-pre-wrap">{event.notes}</p>}
-        </div>
+    <article className="grid min-w-0 grid-cols-[2.75rem_minmax(0,1fr)] gap-x-3 gap-y-3 px-3 py-4 sm:grid-cols-[3.5rem_minmax(0,1fr)_auto] sm:gap-x-4 sm:px-4">
+      {validDate && (
+        <time dateTime={event.date} aria-label={dateLabel} className="col-start-1 row-start-1 grid content-start gap-0.5 self-start border-r border-[var(--line)] pr-2 text-center tabular-nums sm:pr-3">
+          <span className="text-xl leading-none font-semibold">{eventDate.getDate()}</span>
+          <span className="muted text-xs whitespace-nowrap">Thg {eventDate.getMonth() + 1}</span>
+          {showYear && <span className="muted text-xs">{eventDate.getFullYear()}</span>}
+        </time>
+      )}
+      <div className="col-start-2 row-start-1 min-w-0">
+        <h3 className="mb-1 text-base leading-tight font-semibold break-words">{event.title}</h3>
+        <p className="muted text-sm leading-relaxed">
+          <span className="capitalize">{validDate ? weekdayFormatter.format(eventDate) : dateLabel}</span>
+          <span aria-hidden="true"> · </span>
+          <span className="whitespace-nowrap tabular-nums">{event.start_time}{event.end_time && `–${event.end_time}`}</span>
+        </p>
+        {event.location && <p className="mt-1 text-sm break-words">{event.location}</p>}
+        {mapLink && <a className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-[var(--accent)] underline-offset-4 hover:underline sm:min-h-8" href={mapLink} target="_blank" rel="noopener noreferrer">Mở bản đồ <span aria-hidden="true">↗</span></a>}
+        {event.notes && <p className="muted mt-1 text-sm leading-relaxed break-words whitespace-pre-wrap">{event.notes}</p>}
       </div>
 
-      <div className="mt-4 border-t border-[var(--line)] pt-4" role="group" aria-label="Xác nhận tham gia">
-        <ul className="grid grid-cols-3 items-start gap-2 sm:gap-3">
-          {responses.map(({ value, label, color, background }) => {
+      <div className={`col-span-full flex flex-wrap items-start justify-end gap-2 text-sm ${confirmDelete ? 'sm:col-[2/4]' : 'sm:col-[3/4] sm:row-start-1'}`}>
+        {confirmDelete ? (
+          <>
+            <p className="mr-auto self-center text-[var(--busy)]">Xóa cuộc hẹn này?</p>
+            <button type="button" className="button sm:min-h-8" disabled={isWorking} onClick={() => setConfirmDelete(false)}>Giữ lại</button>
+            <button type="button" className="button text-[var(--busy)] sm:min-h-8" disabled={isWorking || managementDisabled} onClick={() => void perform(() => onDelete(event.id), 'Chưa thể xóa cuộc hẹn. Vui lòng thử lại.')}>Xác nhận xóa</button>
+          </>
+        ) : (
+          <>
+            <button type="button" className="button sm:min-h-8" disabled={isWorking || managementDisabled} onClick={() => onEdit(event)}>Chỉnh sửa</button>
+            <button type="button" className="button text-[var(--busy)] sm:min-h-8" disabled={isWorking || managementDisabled} onClick={() => setConfirmDelete(true)}>Xóa</button>
+          </>
+        )}
+      </div>
+
+      <div className="col-span-full border-t border-[var(--line)] pt-3 sm:col-[2/4]" role="group" aria-label="Xác nhận tham gia">
+        <ul className="grid max-w-md grid-cols-3 items-start gap-2">
+          {responses.map(({ value, label }) => {
             const memberIds = new Set(eventResponses.filter((rsvp) => rsvp.response === value).map((rsvp) => rsvp.member_id))
             const names = members.filter((member) => memberIds.has(member.id)).map((member) => member.name)
             const selected = myResponse === value
@@ -232,37 +254,21 @@ function EventCard({ event, members, rsvps, memberId, managementDisabled, onEdit
               <li key={value} className="min-w-0">
                 <button
                   type="button"
-                  className="flex min-h-11 w-full flex-wrap items-center justify-center gap-x-1 gap-y-0.5 rounded-xl border px-1.5 py-1 text-xs leading-tight font-semibold transition-colors hover:bg-[var(--surface-soft)] disabled:opacity-60 sm:gap-x-2 sm:text-sm"
+                  className="flex min-h-11 w-full flex-wrap items-center justify-between gap-x-1 gap-y-0.5 rounded-lg border border-[var(--line)] px-2 py-1 text-left text-xs leading-tight font-medium transition-colors enabled:hover:bg-[var(--surface-soft)] disabled:opacity-60 aria-pressed:border-[var(--accent)] aria-pressed:bg-[var(--accent-soft)] aria-pressed:text-[var(--accent)] sm:min-h-9 sm:px-2.5 sm:text-sm"
                   aria-pressed={selected}
-                  style={{ background: selected ? background : undefined, borderColor: selected ? color : 'var(--line)', color: selected ? color : undefined }}
                   onClick={() => void perform(() => onRsvp(event.id, value), 'Chưa thể cập nhật phản hồi. Vui lòng thử lại.')}
                   disabled={isWorking}
                 >
                   {label}
-                  <span className="min-w-5 rounded-md px-1 text-center text-xs leading-5 font-semibold tabular-nums" style={{ background, color }}>{names.length}</span>
+                  <span className="text-xs font-semibold tabular-nums">{names.length}</span>
                 </button>
-                {names.length > 0 && <p className="muted mt-2 px-1 text-xs leading-relaxed break-words">{names.join(', ')}</p>}
+                {names.length > 0 && <p className="muted mt-1.5 px-1 text-xs leading-relaxed break-words">{names.join(', ')}</p>}
               </li>
             )
           })}
         </ul>
       </div>
-
-      <div className="mt-2 flex flex-wrap items-center justify-end gap-x-1 text-sm">
-        {confirmDelete ? (
-          <>
-            <p className="mr-auto py-2 text-[var(--busy)]">Xóa cuộc hẹn này?</p>
-            <button type="button" className="button" disabled={isWorking} onClick={() => setConfirmDelete(false)}>Giữ lại</button>
-            <button type="button" className="button text-[var(--busy)]" disabled={isWorking || managementDisabled} onClick={() => void perform(() => onDelete(event.id), 'Chưa thể xóa cuộc hẹn. Vui lòng thử lại.')}>Xác nhận xóa</button>
-          </>
-        ) : (
-          <>
-            <button type="button" className="min-h-11 rounded-lg px-3 font-semibold text-[var(--accent)] enabled:hover:bg-[var(--accent-soft)] disabled:opacity-50" disabled={isWorking || managementDisabled} onClick={() => onEdit(event)}>Chỉnh sửa</button>
-            <button type="button" className="min-h-11 rounded-lg px-3 font-semibold text-[var(--busy)] enabled:hover:bg-[var(--busy-soft)] disabled:opacity-50" disabled={isWorking || managementDisabled} onClick={() => setConfirmDelete(true)}>Xóa</button>
-          </>
-        )}
-      </div>
-      {error && <p role="alert" className="mt-2 text-sm text-[var(--busy)]">{error}</p>}
+      {error && <p role="alert" className="col-span-full text-sm text-[var(--busy)] sm:col-[2/4]">{error}</p>}
     </article>
   )
 }
@@ -309,7 +315,7 @@ export default function Events({ events, members, rsvps, memberId, plan, onPlanC
   }
 
   return (
-    <section aria-labelledby="events-heading" className="grid gap-4 sm:gap-5">
+    <section aria-labelledby="events-heading" className="grid gap-3 sm:gap-4">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <h2 id="events-heading" className="section-title scroll-mt-6">Cuộc hẹn sắp tới</h2>
         {!activeEditor && <button type="button" className="button button-primary" onClick={() => openEditor({ input: newEvent() })}><span aria-hidden="true">+</span> Tạo cuộc hẹn</button>}
@@ -328,17 +334,17 @@ export default function Events({ events, members, rsvps, memberId, plan, onPlanC
         />
       )}
 
-      {upcomingEvents.map(renderCard)}
+      {upcomingEvents.length > 0 && <div className="panel divide-y divide-[var(--line)]">{upcomingEvents.map(renderCard)}</div>}
       {upcomingEvents.length === 0 && !activeEditor && (
-        <div className="panel grid min-h-32 place-items-center px-5 py-8 text-center">
+        <div className="panel px-4 py-5 sm:px-5">
           <p className="muted text-sm">Chưa có cuộc hẹn sắp tới.</p>
         </div>
       )}
 
       {pastEvents.length > 0 && (
-        <details className="panel px-4 sm:px-5">
-          <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold">Cuộc hẹn đã qua ({pastEvents.length})</summary>
-          <div className="grid gap-3 pb-4">{pastEvents.map(renderCard)}</div>
+        <details className="panel">
+          <summary className="min-h-11 cursor-pointer px-4 py-3 text-sm font-medium">Cuộc hẹn đã qua ({pastEvents.length})</summary>
+          <div className="divide-y divide-[var(--line)] border-t border-[var(--line)]">{pastEvents.map(renderCard)}</div>
         </details>
       )}
     </section>
