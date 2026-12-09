@@ -115,10 +115,10 @@ function describeBlock(block: EditBlock) {
 export default function DayEditor({ dates, dateLabel, initialRows, onChange }: DayEditorProps) {
   const isRange = dates.length > 1
   const [rows, setRows] = useState(initialRows)
+  const [savedRows, setSavedRows] = useState(initialRows)
   const [draft, setDraft] = useState(() => createDraft(initialRows, groupRows(initialRows)[0]))
   const [saveState, setSaveState] = useState<SaveState>('idle')
-  const saveVersion = useRef(0)
-  const lastSavedRows = useRef(initialRows)
+  const seenRows = useRef(initialRows)
   const blocks = groupRows(rows)
   const ranges = draftRanges(draft)
   const blockStatus = draft.status
@@ -126,34 +126,45 @@ export default function DayEditor({ dates, dateLabel, initialRows, onChange }: D
     ? ranges.map(({ start_time, end_time }) => ({ start_time, end_time, status: blockStatus }))
     : []
   const hasCurrentBlock = rows.some((row) => !draft.baseline.some((baseRow) => rowKey(baseRow) === rowKey(row)))
+  const hasChanges = !equalRows(rows, savedRows)
+  const incomplete = ranges === null || (blockStatus !== null && ranges.length === 0)
+  const saving = saveState === 'saving'
+  const canSave = hasChanges && !incomplete && !saving
 
   useEffect(() => {
-    if (isRange || equalRows(lastSavedRows.current, initialRows)) return
-    lastSavedRows.current = initialRows
-    if (saveState === 'saving' || saveState === 'error' || equalRows(rows, initialRows)) return
+    if (isRange || hasChanges || incomplete || saving || equalRows(seenRows.current, initialRows)) return
+    seenRows.current = initialRows
+    if (equalRows(rows, initialRows)) return
 
+    setSavedRows(initialRows)
     setRows(initialRows)
     setDraft(createDraft(initialRows, groupRows(initialRows)[0]))
-  }, [initialRows, isRange, rows, saveState])
+    setSaveState('idle')
+  }, [hasChanges, incomplete, initialRows, isRange, rows, saving])
 
-  async function persist(nextRows: AvailabilityEdit[]) {
-    const version = ++saveVersion.current
-    setRows(nextRows)
+  async function save() {
+    if (!canSave) return
     setSaveState('saving')
 
     try {
-      await onChange(dates, nextRows)
-      if (saveVersion.current === version) setSaveState('saved')
+      await onChange(dates, rows)
+      setSavedRows(rows)
+      setSaveState('saved')
     } catch {
-      if (saveVersion.current === version) setSaveState('error')
+      setSaveState('error')
     }
   }
 
   function updateDraft(next: Draft, allowEmpty = false) {
     setDraft(next)
+    setSaveState('idle')
     const status = next.status
     const windows = draftRanges(next)
     if (!status || !windows || (!allowEmpty && windows.length === 0)) return
+
+    if (windows.length === 0 && hasCurrentBlock) {
+      setDraft(createDraft(next.baseline, undefined, next.scope))
+    }
 
     const nextByKey = new Map(next.baseline.map((row) => [rowKey(row), row]))
     for (const { start_time, end_time } of windows) {
@@ -161,13 +172,13 @@ export default function DayEditor({ dates, dateLabel, initialRows, onChange }: D
       nextByKey.set(rowKey(row), row)
     }
 
-    const nextRows = [...nextByKey.values()]
-    if (!equalRows(rows, nextRows) || saveState === 'error') void persist(nextRows)
+    setRows([...nextByKey.values()])
   }
 
   function removeCurrentBlock() {
     setDraft(createDraft(draft.baseline))
-    void persist(draft.baseline)
+    setRows(draft.baseline)
+    setSaveState('idle')
   }
 
   return (
@@ -183,6 +194,7 @@ export default function DayEditor({ dates, dateLabel, initialRows, onChange }: D
               key={`${block.status}-${block.scope}`}
               aria-pressed={equalRows(draftRows, block.rows)}
               className="min-h-11 rounded-lg border border-[var(--line)] px-2.5 text-xs font-medium text-[var(--muted)] transition-colors hover:bg-[var(--surface-soft)] aria-pressed:border-[var(--accent)] aria-pressed:bg-[var(--accent-soft)] aria-pressed:text-[var(--accent)] sm:min-h-9"
+              disabled={saving}
               onClick={() => setDraft(createDraft(rows, block))}
             >
               {describeBlock(block)}
@@ -191,7 +203,7 @@ export default function DayEditor({ dates, dateLabel, initialRows, onChange }: D
         </div>
       )}
 
-      <fieldset className="mt-4 min-w-0">
+      <fieldset className="mt-4 min-w-0" disabled={saving}>
         <legend className="mb-1.5 text-sm font-medium">Trạng thái</legend>
         <div className="grid grid-cols-3 gap-px overflow-hidden rounded-lg border border-[var(--line)] bg-[var(--line)]">
           {STATUS_OPTIONS.map(({ value, label }) => (
@@ -210,7 +222,7 @@ export default function DayEditor({ dates, dateLabel, initialRows, onChange }: D
         </div>
       </fieldset>
 
-      <fieldset className="mt-4 min-w-0">
+      <fieldset className="mt-4 min-w-0" disabled={saving}>
         <legend className="mb-1.5 text-sm font-medium">Khung giờ</legend>
         <div className="grid grid-cols-3 gap-px overflow-hidden rounded-lg border border-[var(--line)] bg-[var(--line)]">
           {SCOPES.map(({ value, label }) => (
@@ -297,29 +309,30 @@ export default function DayEditor({ dates, dateLabel, initialRows, onChange }: D
         )}
       </fieldset>
 
-      <div className="mt-4 flex min-h-8 flex-wrap items-center justify-between gap-x-3 border-t border-[var(--line)] pt-1.5">
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--line)] pt-3">
         <div className="text-xs text-[var(--muted)]" aria-live="polite">
-          {saveState === 'idle' && 'Tự động lưu'}
-          {saveState === 'saving' && 'Đang lưu…'}
+          {saveState === 'idle' && hasChanges && 'Chưa lưu'}
+          {saving && 'Đang lưu…'}
           {saveState === 'saved' && 'Đã lưu thay đổi'}
-          {saveState === 'error' && (
-            <span className="text-[var(--busy)]">
-              Chưa lưu được.{' '}
-              <button type="button" className="min-h-11 font-medium underline" onClick={() => void persist(rows)}>Thử lại</button>
-            </span>
-          )}
+          {saveState === 'error' && <span className="text-[var(--busy)]">Chưa lưu được. Hãy thử lại.</span>}
         </div>
-        {hasCurrentBlock && (
-          <button type="button" className="min-h-11 text-xs font-medium text-[var(--muted)] hover:text-[var(--busy)]" onClick={removeCurrentBlock}>
-            Bỏ đánh dấu
+        <div className="ml-auto flex items-center gap-3">
+          {hasCurrentBlock && (
+            <button type="button" className="min-h-11 text-xs font-medium text-[var(--muted)] hover:text-[var(--busy)]" disabled={saving} onClick={removeCurrentBlock}>
+              Bỏ đánh dấu
+            </button>
+          )}
+          <button type="button" className="button button-primary" disabled={!canSave} onClick={() => void save()}>
+            Lưu
           </button>
-        )}
+        </div>
       </div>
 
       {!isRange && rows.length > 0 && (
         <button
           type="button"
           className="button mt-2 w-full text-sm"
+          disabled={saving}
           onClick={() => setDraft(createDraft(rows, undefined, 'preset'))}
         >
           + Thêm trạng thái khác
