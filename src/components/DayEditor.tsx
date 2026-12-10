@@ -1,24 +1,29 @@
 import { useEffect, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 import type { AvailabilityRow, AvailabilityStatus } from '../lib/freeCount'
+import { useLanguage, type Language } from '../lib/theme'
 import { ALL_DAY, formatTime, isValidRange, PRESETS } from '../lib/timeRanges'
 import type { TimeRange } from '../lib/timeRanges'
 
 export type AvailabilityEdit = Omit<AvailabilityRow, 'member_id' | 'date'>
 
-export const STATUS_OPTIONS = [
-  { value: 'free', label: 'Rảnh' },
-  { value: 'busy', label: 'Bận' },
-  { value: 'unsure', label: 'Chưa chắc' },
-] as const
+export const STATUS_LABELS = {
+  free: { vi: 'Rảnh', en: 'Free' },
+  busy: { vi: 'Bận', en: 'Busy' },
+  unsure: { vi: 'Chưa chắc', en: 'Unsure' },
+} as const satisfies Record<AvailabilityStatus, { vi: string; en: string }>
 
-const SCOPES = [
-  { value: 'all', label: 'Cả ngày' },
-  { value: 'preset', label: 'Theo buổi' },
-  { value: 'custom', label: 'Tùy chỉnh' },
-] as const
+export const STATUS_OPTIONS = Object.keys(STATUS_LABELS) as AvailabilityStatus[]
 
-type Scope = typeof SCOPES[number]['value']
+const SCOPE_LABELS = {
+  all: { vi: 'Cả ngày', en: 'All day' },
+  preset: { vi: 'Theo buổi', en: 'Presets' },
+  custom: { vi: 'Tùy chỉnh', en: 'Custom' },
+} as const
+
+type Scope = keyof typeof SCOPE_LABELS
+const SCOPES = Object.keys(SCOPE_LABELS) as Scope[]
+
 type PresetId = typeof PRESETS[number]['id']
 type SaveState = 'idle' | 'saving' | 'saved' | 'error'
 
@@ -104,15 +109,20 @@ function equalRows(left: AvailabilityEdit[], right: AvailabilityEdit[]) {
   return left.length === right.length && left.every((row) => rightKeys.has(rowKey(row)))
 }
 
-function describeBlock(block: EditBlock) {
-  const status = STATUS_OPTIONS.find(({ value }) => value === block.status)?.label
+function describeBlock(block: EditBlock, language: Language) {
+  const status = STATUS_LABELS[block.status][language]
   const ranges = block.scope === 'all'
-    ? 'Cả ngày'
-    : block.rows.map((row) => matchingPreset(row)?.label ?? `${row.start_time}–${row.end_time}`).join(', ')
+    ? SCOPE_LABELS.all[language]
+    : block.rows.map((row) => {
+      const preset = matchingPreset(row)
+      if (preset) return language === 'vi' ? preset.label : preset.labelEn
+      return `${row.start_time}–${row.end_time}`
+    }).join(', ')
   return `${status} · ${ranges}`
 }
 
 export default function DayEditor({ dates, dateLabel, initialRows, onChange }: DayEditorProps) {
+  const { language, t } = useLanguage()
   const isRange = dates.length > 1
   const [rows, setRows] = useState(initialRows)
   const [savedRows, setSavedRows] = useState(initialRows)
@@ -184,29 +194,30 @@ export default function DayEditor({ dates, dateLabel, initialRows, onChange }: D
   return (
     <section className="panel min-w-0 p-3.5 sm:p-4" aria-labelledby="day-editor-heading">
       <h3 id="day-editor-heading" className="text-base font-semibold first-letter:uppercase">{dateLabel}</h3>
-      {isRange && <p className="mt-0.5 text-xs text-[var(--muted)]">{dates.length} ngày đã chọn</p>}
+      {isRange && <p className="mt-0.5 text-xs text-[var(--muted)]">{t(`${dates.length} ngày đã chọn`, `${dates.length} days selected`)}</p>}
 
       {!isRange && blocks.length > 0 && (
-        <div className="mt-3 flex flex-wrap gap-1.5" aria-label="Khung giờ đã đặt">
+        <div role="group" className="mt-3 flex flex-wrap gap-1.5" aria-label={t('Khung giờ đã đặt', 'Marked time ranges')}>
           {blocks.map((block) => (
             <button
               type="button"
               key={`${block.status}-${block.scope}`}
               aria-pressed={equalRows(draftRows, block.rows)}
-              className="min-h-11 rounded-lg border border-[var(--line)] px-2.5 text-xs font-medium text-[var(--muted)] transition-colors hover:bg-[var(--surface-soft)] aria-pressed:border-[var(--accent)] aria-pressed:bg-[var(--accent-soft)] aria-pressed:text-[var(--accent)] sm:min-h-9"
+              className="flex min-h-11 max-w-full items-center gap-1.5 rounded-xl border border-[var(--line)] px-2.5 text-left text-xs font-medium text-[var(--muted)] transition-colors hover:bg-[var(--surface-soft)] aria-pressed:border-[var(--accent)] aria-pressed:bg-[var(--accent-soft)] aria-pressed:text-[var(--accent)] sm:min-h-9"
               disabled={saving}
               onClick={() => setDraft(createDraft(rows, block))}
             >
-              {describeBlock(block)}
+              <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: `var(--${block.status})` }} aria-hidden="true" />
+              {describeBlock(block, language)}
             </button>
           ))}
         </div>
       )}
 
       <fieldset className="mt-4 min-w-0" disabled={saving}>
-        <legend className="mb-1.5 text-sm font-medium">Trạng thái</legend>
-        <div className="grid grid-cols-3 gap-px overflow-hidden rounded-lg border border-[var(--line)] bg-[var(--line)]">
-          {STATUS_OPTIONS.map(({ value, label }) => (
+        <legend className="mb-1.5 text-sm font-medium">{t('Trạng thái', 'Availability')}</legend>
+        <div className="grid grid-cols-3 gap-px overflow-hidden rounded-xl border border-[var(--line)] bg-[var(--line)]">
+          {STATUS_OPTIONS.map((value) => (
             <button
               type="button"
               key={value}
@@ -216,16 +227,16 @@ export default function DayEditor({ dates, dateLabel, initialRows, onChange }: D
               onClick={() => updateDraft({ ...draft, status: value })}
             >
               <span className="size-1.5 shrink-0 rounded-full bg-[var(--status-color)]" aria-hidden="true" />
-              {label}
+              {STATUS_LABELS[value][language]}
             </button>
           ))}
         </div>
       </fieldset>
 
       <fieldset className="mt-4 min-w-0" disabled={saving}>
-        <legend className="mb-1.5 text-sm font-medium">Khung giờ</legend>
-        <div className="grid grid-cols-3 gap-px overflow-hidden rounded-lg border border-[var(--line)] bg-[var(--line)]">
-          {SCOPES.map(({ value, label }) => (
+        <legend className="mb-1.5 text-sm font-medium">{t('Khung giờ', 'Time range')}</legend>
+        <div className="grid grid-cols-3 gap-px overflow-hidden rounded-xl border border-[var(--line)] bg-[var(--line)]">
+          {SCOPES.map((value) => (
             <button
               type="button"
               key={value}
@@ -233,14 +244,14 @@ export default function DayEditor({ dates, dateLabel, initialRows, onChange }: D
               onClick={() => draft.scope !== value && updateDraft({ ...draft, scope: value })}
               className="min-h-11 bg-[var(--surface)] px-1 text-xs font-medium text-[var(--muted)] transition-colors hover:bg-[var(--surface-soft)] focus-visible:outline-offset-[-2px] aria-pressed:bg-[var(--accent-soft)] aria-pressed:text-[var(--accent)] sm:text-sm"
             >
-              {label}
+              {SCOPE_LABELS[value][language]}
             </button>
           ))}
         </div>
         {draft.scope === 'preset' && (
           <div className="mt-2 grid grid-cols-2 gap-1.5">
-            {PRESETS.map(({ id, label, start_time, end_time }) => (
-              <label key={id} className="flex min-h-12 cursor-pointer items-center gap-2 rounded-lg border border-[var(--line)] px-2.5 has-checked:border-[var(--accent)] has-checked:bg-[var(--accent-soft)]">
+            {PRESETS.map(({ id, label, labelEn, start_time, end_time }) => (
+              <label key={id} className="flex min-h-12 cursor-pointer items-center gap-2 rounded-xl border border-[var(--line)] px-2.5 has-checked:border-[var(--accent)] has-checked:bg-[var(--accent-soft)]">
                 <input
                   type="checkbox"
                   className="size-4 shrink-0 accent-[var(--accent)]"
@@ -253,7 +264,7 @@ export default function DayEditor({ dates, dateLabel, initialRows, onChange }: D
                   }}
                 />
                 <span>
-                  <span className="block text-xs font-medium">{label}</span>
+                  <span className="block text-xs font-medium">{t(label, labelEn)}</span>
                   <span className="block text-[11px] whitespace-nowrap text-[var(--muted)] tabular-nums">{start_time}–{end_time}</span>
                 </span>
               </label>
@@ -266,10 +277,12 @@ export default function DayEditor({ dates, dateLabel, initialRows, onChange }: D
               <div key={index} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-end gap-2">
                 {(['start_time', 'end_time'] as const).map((field) => (
                   <label key={field} className="min-w-0 text-xs font-medium text-[var(--muted)]">
-                    {field === 'start_time' ? 'Từ' : 'Đến'}
+                    {field === 'start_time' ? t('Từ', 'From') : t('Đến', 'To')}
                     <select
                       className="field mt-1 w-full min-w-0 px-2 tabular-nums sm:text-sm"
-                      aria-label={`${field === 'start_time' ? 'Bắt đầu' : 'Kết thúc'} khung giờ ${index + 1}`}
+                      aria-label={field === 'start_time'
+                        ? t(`Bắt đầu khung giờ ${index + 1}`, `Start of time range ${index + 1}`)
+                        : t(`Kết thúc khung giờ ${index + 1}`, `End of time range ${index + 1}`)}
                       aria-invalid={Boolean(range.start_time && range.end_time && !isValidRange(range))}
                       value={range[field]}
                       onChange={(event) => updateDraft({
@@ -287,7 +300,7 @@ export default function DayEditor({ dates, dateLabel, initialRows, onChange }: D
                 <button
                   type="button"
                   className="size-11 rounded-lg text-lg text-[var(--muted)] hover:bg-[var(--surface-soft)] hover:text-[var(--busy)]"
-                  aria-label={`Xóa khung giờ ${index + 1}`}
+                  aria-label={t(`Xóa khung giờ ${index + 1}`, `Remove time range ${index + 1}`)}
                   onClick={() => {
                     const custom = draft.custom.filter((_, itemIndex) => itemIndex !== index)
                     updateDraft({ ...draft, custom: custom.length ? custom : [EMPTY_RANGE] }, true)
@@ -297,13 +310,17 @@ export default function DayEditor({ dates, dateLabel, initialRows, onChange }: D
                 </button>
               </div>
             ))}
-            {ranges === null && <p className="text-xs text-[var(--busy)]">Chọn đủ hai mốc giờ, với giờ kết thúc sau giờ bắt đầu.</p>}
+            {ranges === null && (
+              <p className="text-xs text-[var(--busy)]">
+                {t('Chọn đủ hai mốc giờ, với giờ kết thúc sau giờ bắt đầu.', 'Choose a start and end time. The end time must be later.')}
+              </p>
+            )}
             <button
               type="button"
               className="min-h-11 rounded-lg text-sm font-medium text-[var(--accent)] hover:underline"
               onClick={() => setDraft({ ...draft, custom: [...draft.custom, EMPTY_RANGE] })}
             >
-              + Thêm khoảng giờ
+              {t('+ Thêm khoảng giờ', '+ Add time range')}
             </button>
           </div>
         )}
@@ -311,19 +328,19 @@ export default function DayEditor({ dates, dateLabel, initialRows, onChange }: D
 
       <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--line)] pt-3">
         <div className="text-xs text-[var(--muted)]" aria-live="polite">
-          {saveState === 'idle' && hasChanges && 'Chưa lưu'}
-          {saving && 'Đang lưu…'}
-          {saveState === 'saved' && 'Đã lưu thay đổi'}
-          {saveState === 'error' && <span className="text-[var(--busy)]">Chưa lưu được. Hãy thử lại.</span>}
+          {saveState === 'idle' && hasChanges && t('Chưa lưu', 'Unsaved changes')}
+          {saving && t('Đang lưu…', 'Saving…')}
+          {saveState === 'saved' && t('Đã lưu thay đổi', 'Changes saved')}
+          {saveState === 'error' && <span className="text-[var(--busy)]">{t('Chưa lưu được. Hãy thử lại.', 'Could not save. Try again.')}</span>}
         </div>
         <div className="ml-auto flex items-center gap-3">
           {hasCurrentBlock && (
             <button type="button" className="min-h-11 text-xs font-medium text-[var(--muted)] hover:text-[var(--busy)]" disabled={saving} onClick={removeCurrentBlock}>
-              Bỏ đánh dấu
+              {t('Bỏ đánh dấu', 'Clear status')}
             </button>
           )}
           <button type="button" className="button button-primary" disabled={!canSave} onClick={() => void save()}>
-            Lưu
+            {t('Lưu', 'Save')}
           </button>
         </div>
       </div>
@@ -335,7 +352,7 @@ export default function DayEditor({ dates, dateLabel, initialRows, onChange }: D
           disabled={saving}
           onClick={() => setDraft(createDraft(rows, undefined, 'preset'))}
         >
-          + Thêm trạng thái khác
+          {t('+ Thêm trạng thái khác', '+ Add another status')}
         </button>
       )}
     </section>

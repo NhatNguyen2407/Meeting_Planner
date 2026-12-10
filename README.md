@@ -32,7 +32,9 @@ npx vitest run
 
 4. Create a new group, copy its invite link, and open it in a different browser profile. Changes saved in one profile are reflected when the other profile loads the group.
 
-The random group ID in the invite link grants read and edit access for that group. Supabase row-level security scopes anonymous queries to that ID. Share invite links only with people who should have access. A chosen member name is remembered in the browser so each person can return to their calendar.
+The random group ID in the invite link grants read and edit access for that group. Supabase row-level security scopes anonymous queries to that ID. Anyone with the link can choose any member name, so share it only with people who should have access. The app remembers the chosen member and language in the browser.
+
+Availability and event times are stored as entered. If your group spans time zones, agree on one time zone before choosing dates and times.
 
 ## Deploy to a free static host
 

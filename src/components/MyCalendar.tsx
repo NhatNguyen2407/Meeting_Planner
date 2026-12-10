@@ -1,7 +1,8 @@
 import { useRef, useState } from 'react'
 import type { AvailabilityRow, AvailabilityStatus } from '../lib/freeCount'
+import { useLanguage } from '../lib/theme'
 import { datesBetween, formatDate, monthCalendar, parseDate } from '../lib/timeRanges'
-import DayEditor, { STATUS_OPTIONS } from './DayEditor'
+import DayEditor, { STATUS_LABELS, STATUS_OPTIONS } from './DayEditor'
 import type { AvailabilityEdit } from './DayEditor'
 
 type MyCalendarProps = {
@@ -11,28 +12,26 @@ type MyCalendarProps = {
 }
 
 const WEEKDAYS = [
-  ['T2', 'Thứ hai'],
-  ['T3', 'Thứ ba'],
-  ['T4', 'Thứ tư'],
-  ['T5', 'Thứ năm'],
-  ['T6', 'Thứ sáu'],
-  ['T7', 'Thứ bảy'],
-  ['CN', 'Chủ nhật'],
-]
+  { vi: ['T2', 'Thứ hai'], en: ['Mon', 'Monday'] },
+  { vi: ['T3', 'Thứ ba'], en: ['Tue', 'Tuesday'] },
+  { vi: ['T4', 'Thứ tư'], en: ['Wed', 'Wednesday'] },
+  { vi: ['T5', 'Thứ năm'], en: ['Thu', 'Thursday'] },
+  { vi: ['T6', 'Thứ sáu'], en: ['Fri', 'Friday'] },
+  { vi: ['T7', 'Thứ bảy'], en: ['Sat', 'Saturday'] },
+  { vi: ['CN', 'Chủ nhật'], en: ['Sun', 'Sunday'] },
+] as const
 
-const DAY_LABEL = new Intl.DateTimeFormat('vi-VN', { dateStyle: 'full' })
-const SHORT_DATE = new Intl.DateTimeFormat('vi-VN', { day: 'numeric', month: 'numeric', year: 'numeric' })
 const STATUS_MARKERS: Record<AvailabilityStatus, string> = {
   free: 'rounded-full bg-current',
   busy: 'rounded-[1px] bg-current',
   unsure: 'rotate-45 rounded-[1px] border border-current',
 }
 
-function statusLabel(status: AvailabilityStatus) {
-  return STATUS_OPTIONS.find(({ value }) => value === status)?.label
-}
-
 export default function MyCalendar({ memberId, availability, onChange }: MyCalendarProps) {
+  const { language, locale, t } = useLanguage()
+  const dayFormat = new Intl.DateTimeFormat(locale, { dateStyle: 'full' })
+  const shortDateFormat = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'numeric', year: 'numeric' })
+  const monthFormat = new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric' })
   const today = formatDate(new Date())
   const [month, setMonth] = useState(() => parseDate(today))
   const [selection, setSelection] = useState<[string, string]>([today, today])
@@ -55,8 +54,8 @@ export default function MyCalendar({ memberId, availability, onChange }: MyCalen
   }
 
   const dateLabel = dates.length === 1
-    ? DAY_LABEL.format(parseDate(selection[0]))
-    : `${SHORT_DATE.format(parseDate(selection[0]))} – ${SHORT_DATE.format(parseDate(selection[1]))}`
+    ? dayFormat.format(parseDate(selection[0]))
+    : `${shortDateFormat.format(parseDate(selection[0]))} – ${shortDateFormat.format(parseDate(selection[1]))}`
 
   function changeMonth(offset: number) {
     setMonth(new Date(year, monthIndex + offset, 1))
@@ -95,55 +94,63 @@ export default function MyCalendar({ memberId, availability, onChange }: MyCalen
   return (
     <section aria-labelledby="calendar-heading">
       <header className="mb-3 sm:mb-4">
-        <h2 id="calendar-heading" className="section-title">Lịch của tôi</h2>
+        <h2 id="calendar-heading" className="section-title">{t('Lịch của tôi', 'My Calendar')}</h2>
       </header>
 
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:gap-5">
-        <section className="panel min-w-0" aria-labelledby="calendar-month">
-          <div className="flex items-center justify-between gap-2 px-3 py-2 sm:px-4">
-            <h3 id="calendar-month" className="text-base font-semibold tabular-nums" aria-live="polite">Tháng {monthIndex + 1}, {year}</h3>
+        <section className="panel min-w-0 overflow-hidden" aria-labelledby="calendar-month">
+          <div className="flex items-center justify-between gap-2 px-3 py-2.5 sm:px-4">
+            <h3 id="calendar-month" className="text-base font-semibold tabular-nums first-letter:uppercase" aria-live="polite">{monthFormat.format(month)}</h3>
             <div className="flex gap-1">
-              <button type="button" className="button size-11 min-w-0 px-0" aria-label="Tháng trước" onClick={() => changeMonth(-1)}>
+              <button type="button" className="button size-11 min-w-0 rounded-full px-0" aria-label={t('Tháng trước', 'Previous month')} onClick={() => changeMonth(-1)}>
                 <span className="size-2 rotate-45 border-b-[1.5px] border-l-[1.5px]" aria-hidden="true" />
               </button>
-              <button type="button" className="button size-11 min-w-0 px-0" aria-label="Tháng sau" onClick={() => changeMonth(1)}>
+              <button type="button" className="button size-11 min-w-0 rounded-full px-0" aria-label={t('Tháng sau', 'Next month')} onClick={() => changeMonth(1)}>
                 <span className="size-2 -rotate-45 border-r-[1.5px] border-b-[1.5px]" aria-hidden="true" />
               </button>
             </div>
           </div>
 
-          <div className="grid grid-cols-7 gap-px border-y border-[var(--line)] bg-[var(--line)]" aria-label="Lịch tháng">
-            {WEEKDAYS.map(([short, full]) => (
-              <div key={short} aria-label={full} className="bg-[var(--surface-soft)] py-2 text-center text-xs font-medium text-[var(--muted)]">{short}</div>
-            ))}
+          <div role="group" className="grid grid-cols-7 gap-px border-y border-[var(--line)] bg-[var(--line)]" aria-label={t('Lịch tháng', 'Month calendar')}>
+            {WEEKDAYS.map((weekday) => {
+              const [short, full] = weekday[language]
+              return <div key={weekday.en[0]} aria-label={full} className="bg-[var(--surface-soft)] py-2 text-center text-xs font-medium text-[var(--muted)]">{short}</div>
+            })}
             {days.map((date) => {
               const inMonth = date.startsWith(monthPrefix)
               const selected = date >= selection[0] && date <= selection[1]
+              const selectionEndpoint = inMonth && (date === selection[0] || date === selection[1])
+              const badge = date === today
+                ? 'bg-[var(--accent)] font-semibold text-[var(--on-accent)]'
+                : selectionEndpoint ? 'bg-[var(--surface)] ring-1 ring-[var(--accent)]' : ''
               const statuses = [...new Set(rowsByDate.get(date)?.map((row) => row.status))]
-              const label = DAY_LABEL.format(parseDate(date))
+              const label = dayFormat.format(parseDate(date))
+              const statusLabels = statuses.map((status) => STATUS_LABELS[status][language])
 
               return (
                 <button
                   key={date}
                   type="button"
                   disabled={!inMonth}
-                  aria-label={statuses.length ? `${label}, ${statuses.map(statusLabel).join(', ')}` : label}
+                  aria-label={statusLabels.length ? `${label}, ${statusLabels.join(', ')}` : label}
                   aria-pressed={selected && inMonth}
                   aria-current={date === today ? 'date' : undefined}
                   onClick={() => selectDay(date)}
-                  className="flex min-h-11 min-w-0 flex-col items-center gap-1 bg-[var(--surface)] px-0.5 py-1.5 text-sm tabular-nums transition-colors enabled:hover:bg-[var(--surface-soft)] focus-visible:outline-offset-[-2px] disabled:bg-[var(--surface-soft)] disabled:text-[var(--muted)] aria-pressed:bg-[var(--accent-soft)] aria-pressed:font-semibold aria-pressed:text-[var(--accent)] aria-pressed:hover:bg-[var(--accent-soft)] sm:min-h-15 sm:items-start sm:px-2"
+                  className="flex min-h-11 min-w-0 flex-col items-center gap-0.5 bg-[var(--surface)] px-0.5 py-1 text-sm tabular-nums transition-colors enabled:hover:bg-[var(--surface-soft)] focus-visible:outline-offset-[-2px] disabled:bg-[var(--surface-soft)] disabled:text-[var(--muted)] aria-pressed:bg-[var(--accent-soft)] aria-pressed:font-semibold aria-pressed:text-[var(--accent)] aria-pressed:hover:bg-[var(--accent-soft)] sm:min-h-15 sm:items-start sm:px-2"
                 >
-                  <span className={`grid size-6 shrink-0 place-items-center rounded-md ${date === today ? 'bg-[var(--accent)] font-semibold text-[var(--on-accent,#fff)]' : ''}`}>
+                  <span className={`grid size-6 shrink-0 place-items-center rounded-full ${badge}`}>
                     {Number(date.slice(-2))}
                   </span>
                   {statuses.length > 0 && (
-                    <span className="flex items-center gap-1 sm:pl-1.5" aria-hidden="true">
+                    <span className="flex items-center gap-0.5 sm:pl-1.5" aria-hidden="true">
                       {statuses.map((status) => (
                         <span
                           key={status}
-                          className={`size-1.5 shrink-0 ${STATUS_MARKERS[status]}`}
-                          style={{ color: `var(--${status})` }}
-                        />
+                          className="grid size-2.5 shrink-0 place-items-center rounded-full"
+                          style={{ backgroundColor: `var(--${status}-soft)`, color: `var(--${status})` }}
+                        >
+                          <span className={`size-1.5 ${STATUS_MARKERS[status]}`} />
+                        </span>
                       ))}
                     </span>
                   )}
@@ -153,11 +160,11 @@ export default function MyCalendar({ memberId, availability, onChange }: MyCalen
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 px-3 py-2.5 sm:px-4">
-            <ul className="flex flex-wrap gap-x-3 gap-y-1.5 text-xs text-[var(--muted)]" aria-label="Chú thích trạng thái">
-              {STATUS_OPTIONS.map(({ value, label }) => (
+            <ul className="flex flex-wrap gap-x-3 gap-y-1.5 text-xs text-[var(--muted)]" aria-label={t('Chú thích trạng thái', 'Availability legend')}>
+              {STATUS_OPTIONS.map((value) => (
                 <li key={value} className="flex items-center gap-1.5">
                   <span className={`size-2 ${STATUS_MARKERS[value]}`} aria-hidden="true" style={{ color: `var(--${value})` }} />
-                  {label}
+                  {STATUS_LABELS[value][language]}
                 </li>
               ))}
             </ul>
@@ -167,11 +174,13 @@ export default function MyCalendar({ memberId, availability, onChange }: MyCalen
               aria-pressed={rangeMode}
               onClick={toggleRangeMode}
             >
-              Chọn nhiều ngày
+              {t('Chọn nhiều ngày', 'Select date range')}
             </button>
             {rangeMode && (
               <p className="w-full text-xs text-[var(--muted)]" aria-live="polite">
-                {anchor ? 'Chọn ngày kết thúc.' : 'Chọn ngày bắt đầu, rồi chọn ngày kết thúc.'}
+                {anchor
+                  ? t('Chọn ngày kết thúc.', 'Select the end date.')
+                  : t('Chọn ngày bắt đầu, rồi chọn ngày kết thúc.', 'Select a start date, then an end date.')}
               </p>
             )}
           </div>
@@ -180,7 +189,7 @@ export default function MyCalendar({ memberId, availability, onChange }: MyCalen
         <div ref={editor} className="min-w-0 scroll-mb-24">
           {anchor ? (
             <section className="panel p-3.5 sm:p-4">
-              <h3 className="text-base font-semibold">Từ ngày {SHORT_DATE.format(parseDate(anchor))}</h3>
+              <h3 className="text-base font-semibold">{t('Từ ngày', 'Starting on')} {shortDateFormat.format(parseDate(anchor))}</h3>
             </section>
           ) : (
             <DayEditor

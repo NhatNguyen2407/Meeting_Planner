@@ -6,10 +6,10 @@ export interface TimeRange {
 export const ALL_DAY: TimeRange = { start_time: '00:00', end_time: '24:00' }
 
 export const PRESETS = [
-  { id: 'morning', label: 'Sáng', start_time: '06:00', end_time: '12:00' },
-  { id: 'afternoon', label: 'Chiều', start_time: '12:00', end_time: '17:00' },
-  { id: 'evening', label: 'Tối', start_time: '17:00', end_time: '21:00' },
-  { id: 'night', label: 'Đêm', start_time: '21:00', end_time: '24:00' },
+  { id: 'morning', label: 'Sáng', labelEn: 'Morning', start_time: '06:00', end_time: '12:00' },
+  { id: 'afternoon', label: 'Chiều', labelEn: 'Afternoon', start_time: '12:00', end_time: '17:00' },
+  { id: 'evening', label: 'Tối', labelEn: 'Evening', start_time: '17:00', end_time: '21:00' },
+  { id: 'night', label: 'Đêm', labelEn: 'Night', start_time: '21:00', end_time: '24:00' },
 ] as const
 
 export function parseTime(time: string): number {
