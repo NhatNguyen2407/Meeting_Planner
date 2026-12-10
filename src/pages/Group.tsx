@@ -3,12 +3,16 @@ import { Link, useParams } from 'react-router-dom'
 import Events, { type EventPlan } from '../components/Events'
 import MyCalendar from '../components/MyCalendar'
 import Overview from '../components/Overview'
-import WhoAreYou, { MemberAvatar } from '../components/WhoAreYou'
-import { storage, type Availability, type EventInput, type GroupData, type RSVP } from '../lib/storage'
+import WhoAreYou, { MemberAvatar, ProfileSetup } from '../components/WhoAreYou'
+import { storage, type Availability, type EventInput, type GroupData, type Profile, type RSVP } from '../lib/storage'
 import type { TimeRange } from '../lib/timeRanges'
 import { useLanguage } from '../lib/theme'
 
 type Tab = 'calendar' | 'overview' | 'events'
+type ProfileProps = {
+  profile: Profile | null
+  onProfile: (profile: Profile) => void
+}
 const tabs = [
   { id: 'calendar', vi: 'Lịch của tôi', en: 'My calendar' },
   { id: 'overview', vi: 'Cả nhóm', en: 'Group' },
@@ -25,17 +29,18 @@ function TabIcon({ tab }: { tab: Tab }) {
   )
 }
 
-export default function Group() {
+export default function Group({ profile, onProfile }: ProfileProps) {
   const { id = '' } = useParams()
-  return <GroupWorkspace key={id} id={id} />
+  return <GroupWorkspace key={id} id={id} profile={profile} onProfile={onProfile} />
 }
 
-function GroupWorkspace({ id }: { id: string }) {
+function GroupWorkspace({ id, profile, onProfile }: ProfileProps & { id: string }) {
   const { t } = useLanguage()
   const [data, setData] = useState<GroupData | null | undefined>(undefined)
   const [loadError, setLoadError] = useState(false)
-  const [memberId, setMemberId] = useState(() => storage.getPerson(id))
-  const [choosing, setChoosing] = useState(false)
+  const [showArchiveProfile, setShowArchiveProfile] = useState(false)
+  const [archiving, setArchiving] = useState(false)
+  const [archiveError, setArchiveError] = useState(false)
   const [tab, setTab] = useState<Tab>('calendar')
   const [plan, setPlan] = useState<EventPlan | null>(null)
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'manual'>('idle')
@@ -43,6 +48,7 @@ function GroupWorkspace({ id }: { id: string }) {
   const writing = useRef(0)
   const availabilityWrites = useRef(Promise.resolve())
   const manualLink = useRef<HTMLInputElement>(null)
+  const profileId = profile?.id
 
   const load = useCallback(async (showError = false) => {
     if (writing.current > 0) return
@@ -69,7 +75,7 @@ function GroupWorkspace({ id }: { id: string }) {
       window.removeEventListener('focus', refresh)
       document.removeEventListener('visibilitychange', refresh)
     }
-  }, [load])
+  }, [load, profileId])
 
   useEffect(() => {
     if (copyState === 'manual') manualLink.current?.select()
@@ -90,15 +96,17 @@ function GroupWorkspace({ id }: { id: string }) {
     }
   }
 
-  function choosePerson(personId: string) {
-    storage.setPerson(id, personId)
-    setMemberId(personId)
-    setChoosing(false)
+  function useProfile(selected: Profile) {
+    onProfile(selected)
+    setShowArchiveProfile(false)
   }
 
-  async function addPerson(name: string) {
-    const person = await write(() => storage.addMember(id, name), (snapshot, member) => ({ ...snapshot, members: [...snapshot.members, member] }))
-    choosePerson(person.id)
+  async function joinGroup(name: string, legacyMemberId?: string) {
+    const person = await write(() => storage.addMember(id, name, legacyMemberId), (snapshot, member) => ({
+      ...snapshot,
+      members: [...snapshot.members.filter((existing) => existing.id !== member.id), member],
+    }))
+    storage.setPerson(id, person.id)
   }
 
   const inviteLink = `${window.location.origin}/g/${encodeURIComponent(id)}`
@@ -138,8 +146,25 @@ function GroupWorkspace({ id }: { id: string }) {
     )
   }
 
-  const currentMember = data.members.find((person) => person.id === memberId)
+  const currentMember = profileId ? data.members.find((person) => person.profile_id === profileId) : undefined
   const memberCount = data.members.length
+  const isArchived = Boolean(data.group.archived_at)
+  const canArchive = Boolean(profileId && (currentMember || data.group.creator_profile_id === profileId))
+  const showWorkspace = (isArchived || Boolean(currentMember)) && !showArchiveProfile
+  const visibleTab = tab === 'calendar' && !currentMember ? 'overview' : tab
+
+  async function toggleArchive() {
+    if (!canArchive || archiving) return
+    setArchiving(true)
+    setArchiveError(false)
+    try {
+      await write(() => storage.setGroupArchived(id, !isArchived), (snapshot, group) => ({ ...snapshot, group }))
+    } catch {
+      setArchiveError(true)
+    } finally {
+      setArchiving(false)
+    }
+  }
 
   function changeAvailability(dates: string[], ranges: Omit<Availability, 'member_id' | 'date'>[]) {
     if (!currentMember) return Promise.resolve()
@@ -195,12 +220,14 @@ function GroupWorkspace({ id }: { id: string }) {
           </div>
           <div className="group-share">
             <div className="group-actions">
-              {currentMember && !choosing && (
-                <button type="button" className="button person-button" onClick={() => setChoosing(true)} aria-label={t(`Đổi người, hiện là ${currentMember.name}`, `Switch person, currently ${currentMember.name}`)}>
+              {currentMember && (
+                <div className="person-label">
                   <MemberAvatar member={currentMember} />
-                  <span className="max-w-28 truncate">{currentMember.name}</span>
-                  <span aria-hidden="true">⌄</span>
-                </button>
+                  <span className="min-w-0">
+                    <span className="block max-w-32 truncate text-sm font-semibold">{currentMember.name}</span>
+                    <span className="member-handle block max-w-32 truncate">@{profile?.username}</span>
+                  </span>
+                </div>
               )}
               <button type="button" className="button invite-button" aria-describedby={storage.isLocal ? undefined : 'invite-access'} onClick={() => void copyInvite()}>
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m10 13 4-4m-6 6-1 1a3.5 3.5 0 0 1-5-5l4-4a3.5 3.5 0 0 1 5 0m2 2 1-1a3.5 3.5 0 0 1 5 5l-4 4a3.5 3.5 0 0 1-5 0" transform="translate(1.4 1)" /></svg>
@@ -208,25 +235,43 @@ function GroupWorkspace({ id }: { id: string }) {
               </button>
               <span className="sr-only" role="status">{copyState === 'copied' ? t('Đã sao chép liên kết mời.', 'Invite link copied.') : ''}</span>
             </div>
-            {!storage.isLocal && <p className="invite-access" id="invite-access">{t('Ai có liên kết mời đều có thể xem và chỉnh sửa nhóm.', 'Anyone with the invite link can view and edit this group.')}</p>}
+            {!storage.isLocal && <p className="invite-access" id="invite-access">{t('Ai có liên kết mời đều có thể xem và tham gia nhóm.', 'Anyone with the invite link can view and join this group.')}</p>}
           </div>
         </div>
+        {(isArchived || canArchive) && (
+          <div className="archive-controls">
+            {isArchived && <p className="muted text-sm" role="status">{t('Nhóm đã lưu trữ. Khôi phục để chỉnh sửa.', 'This group is archived. Restore it to make changes.')}</p>}
+            {canArchive && (
+              <button type="button" className="button" disabled={archiving} onClick={() => void toggleArchive()}>
+                {archiving ? t('Đang cập nhật…', 'Updating…') : isArchived ? t('Khôi phục nhóm', 'Restore group') : t('Lưu trữ nhóm', 'Archive group')}
+              </button>
+            )}
+            {isArchived && !profile && (
+              <button type="button" className="button" onClick={() => setShowArchiveProfile(!showArchiveProfile)}>
+                {showArchiveProfile ? t('Quay lại nhóm', 'Back to group') : t('Dùng hồ sơ của bạn', 'Use your profile')}
+              </button>
+            )}
+            {archiveError && <p role="alert" className="text-sm text-[var(--busy)]">{t('Chưa cập nhật được trạng thái lưu trữ. Hãy thử lại.', 'Couldn’t update the archive status. Try again.')}</p>}
+          </div>
+        )}
         {copyState === 'manual' && <label className="mb-4 block text-sm font-semibold">{t('Sao chép địa chỉ liên kết mời', 'Copy this invite link')}<input className="field mt-2 block w-full" ref={manualLink} value={inviteLink} readOnly /></label>}
-        {!currentMember || choosing ? (
-          <WhoAreYou members={data.members} onSelect={choosePerson} onAdd={addPerson} onCancel={currentMember ? () => setChoosing(false) : undefined} />
+        {!showWorkspace ? (
+          profile ? (
+            <WhoAreYou profile={profile} members={data.members.filter((member) => !member.profile_id)} preferredMemberId={storage.getPerson(id)} onJoin={joinGroup} />
+          ) : <ProfileSetup onReady={useProfile} initialRecovering={isArchived} />
         ) : (
           <>
-            {tab === 'calendar' && <MyCalendar key={currentMember.id} memberId={currentMember.id} availability={data.availability} onChange={changeAvailability} />}
-            {tab === 'overview' && <Overview members={data.members} availability={data.availability} onPlan={planHangout} />}
-            {tab === 'events' && <Events events={data.events} members={data.members} rsvps={data.rsvps} memberId={currentMember.id} plan={plan} onPlanConsumed={() => setPlan(null)} onSave={saveEvent} onDelete={deleteEvent} onRsvp={setRsvp} />}
+            {visibleTab === 'calendar' && currentMember && <MyCalendar key={currentMember.id} memberId={currentMember.id} availability={data.availability} onChange={changeAvailability} readOnly={isArchived} />}
+            {visibleTab === 'overview' && <Overview members={data.members} availability={data.availability} onPlan={isArchived ? undefined : planHangout} />}
+            {visibleTab === 'events' && <Events events={data.events} members={data.members} rsvps={data.rsvps} memberId={currentMember?.id ?? ''} plan={plan} onPlanConsumed={() => setPlan(null)} onSave={saveEvent} onDelete={deleteEvent} onRsvp={setRsvp} readOnly={isArchived} />}
           </>
         )}
       </main>
-      {currentMember && !choosing && (
+      {showWorkspace && (
         <nav className="bottom-nav" aria-label={t('Điều hướng nhóm', 'Group navigation')}>
-          <div className="bottom-nav-inner">
-            {tabs.map(({ id: next, vi, en }) => (
-              <button type="button" key={next} className="nav-button" aria-pressed={tab === next} onClick={() => openTab(next)}>
+          <div className={`bottom-nav-inner${currentMember ? '' : ' two-tabs'}`}>
+            {tabs.filter(({ id: next }) => currentMember || next !== 'calendar').map(({ id: next, vi, en }) => (
+              <button type="button" key={next} className="nav-button" aria-pressed={visibleTab === next} onClick={() => openTab(next)}>
                 <TabIcon tab={next} /><span>{t(vi, en)}</span>
               </button>
             ))}

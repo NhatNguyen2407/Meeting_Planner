@@ -21,7 +21,7 @@ const heatColors = [
 interface OverviewProps {
   members: Member[]
   availability: Availability[]
-  onPlan: (date: string, window: TimeRange) => void
+  onPlan?: (date: string, window: TimeRange) => void
 }
 
 export default function Overview({ members, availability, onPlan }: OverviewProps) {
@@ -237,14 +237,16 @@ export default function Overview({ members, availability, onPlan }: OverviewProp
                   <p className="text-sm font-semibold first-letter:uppercase" title={longDate.format(parseDate(date))}>{bestDayLabel.format(parseDate(date))}</p>
                   <p className="text-xs font-medium tabular-nums text-[var(--free)]">{freeCount}/{members.length} {t('người rảnh', `${memberNoun} free`)}</p>
                 </div>
-                <button
-                  type="button"
-                  className="button shrink-0 whitespace-nowrap border-[var(--accent-soft)] bg-[var(--accent-soft)] px-2.5 text-[var(--accent)] hover:border-[var(--accent)]"
-                  aria-label={`${t('Lên lịch hẹn', 'Plan a hangout for')} ${longDate.format(parseDate(date))}`}
-                  onClick={() => onPlan(date, activeWindow)}
-                >
-                  {t('Lên lịch hẹn', 'Plan a hangout')}
-                </button>
+                {onPlan && (
+                  <button
+                    type="button"
+                    className="button shrink-0 whitespace-nowrap border-[var(--accent-soft)] bg-[var(--accent-soft)] px-2.5 text-[var(--accent)] hover:border-[var(--accent)]"
+                    aria-label={`${t('Lên lịch hẹn', 'Plan a hangout for')} ${longDate.format(parseDate(date))}`}
+                    onClick={() => onPlan(date, activeWindow)}
+                  >
+                    {t('Lên lịch hẹn', 'Plan a hangout')}
+                  </button>
+                )}
               </li>
             ))}
           </ol>

@@ -9,6 +9,7 @@ type MyCalendarProps = {
   memberId: string
   availability: readonly AvailabilityRow[]
   onChange: (dates: string[], ranges: AvailabilityEdit[]) => Promise<void>
+  readOnly?: boolean
 }
 
 const WEEKDAYS = [
@@ -27,7 +28,7 @@ const STATUS_MARKERS: Record<AvailabilityStatus, string> = {
   unsure: 'rotate-45 rounded-[1px] border border-current',
 }
 
-export default function MyCalendar({ memberId, availability, onChange }: MyCalendarProps) {
+export default function MyCalendar({ memberId, availability, onChange, readOnly = false }: MyCalendarProps) {
   const { language, locale, t } = useLanguage()
   const dayFormat = new Intl.DateTimeFormat(locale, { dateStyle: 'full' })
   const shortDateFormat = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'numeric', year: 'numeric' })
@@ -43,8 +44,9 @@ export default function MyCalendar({ memberId, availability, onChange }: MyCalen
   const monthIndex = month.getMonth()
   const monthPrefix = formatDate(new Date(year, monthIndex, 1)).slice(0, 7)
   const days = monthCalendar(year, monthIndex)
-  const dates = datesBetween(...selection)
+  const dates = readOnly ? [] : datesBetween(...selection)
   const rowsByDate = new Map<string, AvailabilityEdit[]>()
+  const DayCell = readOnly ? 'div' : 'button'
 
   for (const row of availability) {
     if (row.member_id !== memberId) continue
@@ -97,7 +99,7 @@ export default function MyCalendar({ memberId, availability, onChange }: MyCalen
         <h2 id="calendar-heading" className="section-title">{t('Lịch của tôi', 'My Calendar')}</h2>
       </header>
 
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:gap-5">
+      <div className={readOnly ? undefined : 'grid items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:gap-5'}>
         <section className="panel min-w-0 overflow-hidden" aria-labelledby="calendar-month">
           <div className="flex items-center justify-between gap-2 px-3 py-2.5 sm:px-4">
             <h3 id="calendar-month" className="text-base font-semibold tabular-nums first-letter:uppercase" aria-live="polite">{monthFormat.format(month)}</h3>
@@ -118,27 +120,33 @@ export default function MyCalendar({ memberId, availability, onChange }: MyCalen
             })}
             {days.map((date) => {
               const inMonth = date.startsWith(monthPrefix)
-              const selected = date >= selection[0] && date <= selection[1]
-              const selectionEndpoint = inMonth && (date === selection[0] || date === selection[1])
+              const selected = !readOnly && inMonth && date >= selection[0] && date <= selection[1]
+              const selectionEndpoint = selected && (date === selection[0] || date === selection[1])
               const badge = date === today
                 ? 'bg-[var(--accent)] font-semibold text-[var(--on-accent)]'
                 : selectionEndpoint ? 'bg-[var(--surface)] ring-1 ring-[var(--accent)]' : ''
               const statuses = [...new Set(rowsByDate.get(date)?.map((row) => row.status))]
-              const label = dayFormat.format(parseDate(date))
               const statusLabels = statuses.map((status) => STATUS_LABELS[status][language])
+              const label = [dayFormat.format(parseDate(date)), ...statusLabels].join(', ')
+              const cellColor = inMonth ? 'bg-[var(--surface)]' : 'bg-[var(--surface-soft)] text-[var(--muted)]'
+              const interactiveStyle = readOnly ? '' : 'transition-colors enabled:hover:bg-[var(--surface-soft)] focus-visible:outline-offset-[-2px] aria-pressed:bg-[var(--accent-soft)] aria-pressed:font-semibold aria-pressed:text-[var(--accent)] aria-pressed:hover:bg-[var(--accent-soft)]'
+              const buttonProps = readOnly ? {} : {
+                type: 'button' as const,
+                disabled: !inMonth,
+                'aria-label': label,
+                'aria-pressed': selected,
+                onClick: () => selectDay(date),
+              }
 
               return (
-                <button
+                <DayCell
                   key={date}
-                  type="button"
-                  disabled={!inMonth}
-                  aria-label={statusLabels.length ? `${label}, ${statusLabels.join(', ')}` : label}
-                  aria-pressed={selected && inMonth}
                   aria-current={date === today ? 'date' : undefined}
-                  onClick={() => selectDay(date)}
-                  className="flex min-h-11 min-w-0 flex-col items-center gap-0.5 bg-[var(--surface)] px-0.5 py-1 text-sm tabular-nums transition-colors enabled:hover:bg-[var(--surface-soft)] focus-visible:outline-offset-[-2px] disabled:bg-[var(--surface-soft)] disabled:text-[var(--muted)] aria-pressed:bg-[var(--accent-soft)] aria-pressed:font-semibold aria-pressed:text-[var(--accent)] aria-pressed:hover:bg-[var(--accent-soft)] sm:min-h-15 sm:items-start sm:px-2"
+                  className={`flex min-h-11 min-w-0 flex-col items-center gap-0.5 px-0.5 py-1 text-sm tabular-nums sm:min-h-15 sm:items-start sm:px-2 ${cellColor} ${interactiveStyle}`}
+                  {...buttonProps}
                 >
-                  <span className={`grid size-6 shrink-0 place-items-center rounded-full ${badge}`}>
+                  {readOnly && <span className="sr-only">{label}</span>}
+                  <span className={`grid size-6 shrink-0 place-items-center rounded-full ${badge}`} aria-hidden={readOnly || undefined}>
                     {Number(date.slice(-2))}
                   </span>
                   {statuses.length > 0 && (
@@ -154,7 +162,7 @@ export default function MyCalendar({ memberId, availability, onChange }: MyCalen
                       ))}
                     </span>
                   )}
-                </button>
+                </DayCell>
               )
             })}
           </div>
@@ -168,39 +176,45 @@ export default function MyCalendar({ memberId, availability, onChange }: MyCalen
                 </li>
               ))}
             </ul>
-            <button
-              type="button"
-              className="button min-h-11 px-2.5 text-xs whitespace-nowrap aria-pressed:border-[var(--accent)] aria-pressed:bg-[var(--accent-soft)] aria-pressed:text-[var(--accent)] sm:px-3 sm:text-sm"
-              aria-pressed={rangeMode}
-              onClick={toggleRangeMode}
-            >
-              {t('Chọn nhiều ngày', 'Select date range')}
-            </button>
-            {rangeMode && (
-              <p className="w-full text-xs text-[var(--muted)]" aria-live="polite">
-                {anchor
-                  ? t('Chọn ngày kết thúc.', 'Select the end date.')
-                  : t('Chọn ngày bắt đầu, rồi chọn ngày kết thúc.', 'Select a start date, then an end date.')}
-              </p>
+            {!readOnly && (
+              <>
+                <button
+                  type="button"
+                  className="button min-h-11 px-2.5 text-xs whitespace-nowrap aria-pressed:border-[var(--accent)] aria-pressed:bg-[var(--accent-soft)] aria-pressed:text-[var(--accent)] sm:px-3 sm:text-sm"
+                  aria-pressed={rangeMode}
+                  onClick={toggleRangeMode}
+                >
+                  {t('Chọn nhiều ngày', 'Select date range')}
+                </button>
+                {rangeMode && (
+                  <p className="w-full text-xs text-[var(--muted)]" aria-live="polite">
+                    {anchor
+                      ? t('Chọn ngày kết thúc.', 'Select the end date.')
+                      : t('Chọn ngày bắt đầu, rồi chọn ngày kết thúc.', 'Select a start date, then an end date.')}
+                  </p>
+                )}
+              </>
             )}
           </div>
         </section>
 
-        <div ref={editor} className="min-w-0 scroll-mb-24">
-          {anchor ? (
-            <section className="panel p-3.5 sm:p-4">
-              <h3 className="text-base font-semibold">{t('Từ ngày', 'Starting on')} {shortDateFormat.format(parseDate(anchor))}</h3>
-            </section>
-          ) : (
-            <DayEditor
-              key={`${memberId}:${selection[0]}:${selection[1]}`}
-              dates={dates}
-              dateLabel={dateLabel}
-              initialRows={dates.length === 1 ? rowsByDate.get(dates[0]) ?? [] : []}
-              onChange={onChange}
-            />
-          )}
-        </div>
+        {!readOnly && (
+          <div ref={editor} className="min-w-0 scroll-mb-24">
+            {anchor ? (
+              <section className="panel p-3.5 sm:p-4">
+                <h3 className="text-base font-semibold">{t('Từ ngày', 'Starting on')} {shortDateFormat.format(parseDate(anchor))}</h3>
+              </section>
+            ) : (
+              <DayEditor
+                key={`${memberId}:${selection[0]}:${selection[1]}`}
+                dates={dates}
+                dateLabel={dateLabel}
+                initialRows={dates.length === 1 ? rowsByDate.get(dates[0]) ?? [] : []}
+                onChange={onChange}
+              />
+            )}
+          </div>
+        )}
       </div>
     </section>
   )

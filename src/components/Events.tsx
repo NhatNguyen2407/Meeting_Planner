@@ -14,6 +14,7 @@ interface EventsProps {
   members: Member[]
   rsvps: RSVP[]
   memberId: string
+  readOnly?: boolean
   plan?: EventPlan | null
   onPlanConsumed?: () => void
   onSave: (input: EventInput, eventId?: string) => Promise<unknown>
@@ -197,13 +198,14 @@ interface EventCardProps {
   members: Member[]
   rsvps: RSVP[]
   memberId: string
+  readOnly: boolean
   managementDisabled: boolean
   onEdit: (event: HangoutEvent) => void
   onDelete: EventsProps['onDelete']
   onRsvp: EventsProps['onRsvp']
 }
 
-function EventCard({ event, members, rsvps, memberId, managementDisabled, onEdit, onDelete, onRsvp }: EventCardProps) {
+function EventCard({ event, members, rsvps, memberId, readOnly, managementDisabled, onEdit, onDelete, onRsvp }: EventCardProps) {
   const { locale, t } = useLanguage()
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [isWorking, setIsWorking] = useState(false)
@@ -213,7 +215,6 @@ function EventCard({ event, members, rsvps, memberId, managementDisabled, onEdit
   const dateLabel = validDate ? eventDate.toLocaleDateString(locale, { dateStyle: 'full' }) : event.date
   const weekdayLabel = validDate ? eventDate.toLocaleDateString(locale, { weekday: 'long' }) : event.date
   const showYear = validDate && eventDate.getFullYear() !== new Date().getFullYear()
-  const nameList = new Intl.ListFormat(locale, { type: 'conjunction' })
   const mapLink = mapUrl(event.map_link)
   const eventResponses = rsvps.filter((rsvp) => rsvp.event_id === event.id)
   const myResponse = eventResponses.find((rsvp) => rsvp.member_id === memberId)?.response
@@ -239,7 +240,7 @@ function EventCard({ event, members, rsvps, memberId, managementDisabled, onEdit
           {showYear && <span className="muted text-xs">{eventDate.getFullYear()}</span>}
         </time>
       )}
-      <div className="col-start-2 row-start-1 min-w-0">
+      <div className={`col-start-2 row-start-1 min-w-0 ${readOnly ? 'sm:col-end-4' : ''}`}>
         <h3 className="mb-1 text-base leading-tight font-semibold break-words">{event.title}</h3>
         <p className="muted text-sm leading-relaxed">
           <span className="capitalize">{weekdayLabel}</span>
@@ -251,51 +252,75 @@ function EventCard({ event, members, rsvps, memberId, managementDisabled, onEdit
         {event.notes && <p className="muted mt-1 text-sm leading-relaxed break-words whitespace-pre-wrap">{event.notes}</p>}
       </div>
 
-      <div className={`col-span-full flex flex-wrap items-start justify-end gap-2 text-sm ${confirmDelete ? 'sm:col-[2/4]' : 'sm:col-[3/4] sm:row-start-1'}`}>
-        {confirmDelete ? (
-          <>
-            <p className="mr-auto self-center text-[var(--busy)]">{t('Xóa cuộc hẹn này?', 'Delete this event?')}</p>
-            <button type="button" className="button sm:min-h-8" disabled={isWorking} onClick={() => setConfirmDelete(false)}>{t('Giữ lại', 'Keep event')}</button>
-            <button type="button" className="button text-[var(--busy)] sm:min-h-8" disabled={isWorking || managementDisabled} onClick={() => void perform(() => onDelete(event.id), 'delete')}>{t('Xác nhận xóa', 'Confirm deletion')}</button>
-          </>
-        ) : (
-          <>
-            <button type="button" className="button sm:min-h-8" disabled={isWorking || managementDisabled} onClick={() => onEdit(event)}>{t('Chỉnh sửa', 'Edit')}</button>
-            <button type="button" className="button text-[var(--busy)] sm:min-h-8" disabled={isWorking || managementDisabled} onClick={() => setConfirmDelete(true)}>{t('Xóa', 'Delete')}</button>
-          </>
-        )}
-      </div>
+      {!readOnly && (
+        <div className={`col-span-full flex flex-wrap items-start justify-end gap-2 text-sm ${confirmDelete ? 'sm:col-[2/4]' : 'sm:col-[3/4] sm:row-start-1'}`}>
+          {confirmDelete ? (
+            <>
+              <p className="mr-auto self-center text-[var(--busy)]">{t('Xóa cuộc hẹn này?', 'Delete this event?')}</p>
+              <button type="button" className="button sm:min-h-8" disabled={isWorking} onClick={() => setConfirmDelete(false)}>{t('Giữ lại', 'Keep event')}</button>
+              <button type="button" className="button text-[var(--busy)] sm:min-h-8" disabled={isWorking || managementDisabled} onClick={() => void perform(() => onDelete(event.id), 'delete')}>{t('Xác nhận xóa', 'Confirm deletion')}</button>
+            </>
+          ) : (
+            <>
+              <button type="button" className="button sm:min-h-8" disabled={isWorking || managementDisabled} onClick={() => onEdit(event)}>{t('Chỉnh sửa', 'Edit')}</button>
+              <button type="button" className="button text-[var(--busy)] sm:min-h-8" disabled={isWorking || managementDisabled} onClick={() => setConfirmDelete(true)}>{t('Xóa', 'Delete')}</button>
+            </>
+          )}
+        </div>
+      )}
 
-      <div className="col-span-full border-t border-[var(--line)] pt-3 sm:col-[2/4]" role="group" aria-label={t('Xác nhận tham gia', 'RSVP')}>
+      <div className="col-span-full border-t border-[var(--line)] pt-3 sm:col-[2/4]" role="group" aria-label={readOnly ? t('Phản hồi tham gia', 'RSVP responses') : t('Xác nhận tham gia', 'RSVP')}>
         <ul className="grid max-w-md grid-cols-3 items-start gap-2">
           {responses.map(({ value, vi, en, tone }) => {
             const memberIds = new Set(eventResponses.filter((rsvp) => rsvp.response === value).map((rsvp) => rsvp.member_id))
-            const names = members.filter((member) => memberIds.has(member.id)).map((member) => member.name)
+            const respondents = members.filter((member) => memberIds.has(member.id))
             const selected = myResponse === value
-            const count = names.length.toLocaleString(locale)
+            const count = respondents.length.toLocaleString(locale)
             const label = t(vi, en)
+            const responseLabel = t(`${label}, ${count} người`, `${label}, ${count} ${respondents.length === 1 ? 'person' : 'people'}`)
+            const responseSummary = (
+              <>
+                <span aria-hidden="true">{label}</span>
+                <span aria-hidden="true" className="text-xs font-semibold tabular-nums">{count}</span>
+              </>
+            )
 
             return (
               <li key={value} className="min-w-0">
-                <button
-                  type="button"
-                  className="flex min-h-11 w-full flex-wrap items-center justify-between gap-x-1 gap-y-0.5 rounded-lg border border-[var(--control-line)] px-2 py-1 text-left text-xs leading-tight font-medium transition-colors enabled:hover:bg-[var(--surface-soft)] disabled:opacity-60 sm:min-h-9 sm:px-2.5 sm:text-sm"
-                  aria-label={t(`${label}, ${count} người`, `${label}, ${count} ${names.length === 1 ? 'person' : 'people'}`)}
-                  aria-pressed={selected}
-                  style={selected ? { backgroundColor: `var(--${tone}-soft)`, borderColor: `var(--${tone})`, color: `var(--${tone})` } : undefined}
-                  onClick={() => void perform(() => onRsvp(event.id, value), 'rsvp')}
-                  disabled={isWorking}
-                >
-                  {label}
-                  <span className="text-xs font-semibold tabular-nums">{count}</span>
-                </button>
-                {names.length > 0 && <p className="muted mt-1.5 px-1 text-xs leading-relaxed break-words">{nameList.format(names)}</p>}
+                {readOnly ? (
+                  <p className="flex min-h-9 flex-wrap items-center justify-between gap-1 rounded-lg bg-[var(--surface-soft)] px-2 py-1 text-xs font-medium sm:px-2.5 sm:text-sm">
+                    <span className="sr-only">{responseLabel}</span>
+                    {responseSummary}
+                  </p>
+                ) : (
+                  <button
+                    type="button"
+                    className="flex min-h-11 w-full flex-wrap items-center justify-between gap-x-1 gap-y-0.5 rounded-lg border border-[var(--control-line)] px-2 py-1 text-left text-xs leading-tight font-medium transition-colors enabled:hover:bg-[var(--surface-soft)] disabled:opacity-60 sm:min-h-9 sm:px-2.5 sm:text-sm"
+                    aria-label={responseLabel}
+                    aria-pressed={selected}
+                    style={selected ? { backgroundColor: `var(--${tone}-soft)`, borderColor: `var(--${tone})`, color: `var(--${tone})` } : undefined}
+                    onClick={() => void perform(() => onRsvp(event.id, value), 'rsvp')}
+                    disabled={isWorking}
+                  >
+                    {responseSummary}
+                  </button>
+                )}
+                {respondents.length > 0 && (
+                  <ul className="mt-1.5 space-y-1.5 px-1 text-xs leading-snug">
+                    {respondents.map(({ id, name, username }) => (
+                      <li key={id} className="min-w-0 break-words">
+                        <span className="block">{name}</span>
+                        {username && <span className="muted block break-all">{`@${username}`}</span>}
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </li>
             )
           })}
         </ul>
       </div>
-      {error && <p role="alert" className="col-span-full text-sm text-[var(--busy)] sm:col-[2/4]">{t(cardErrors[error].vi, cardErrors[error].en)}</p>}
+      {error && !readOnly && <p role="alert" className="col-span-full text-sm text-[var(--busy)] sm:col-[2/4]">{t(cardErrors[error].vi, cardErrors[error].en)}</p>}
     </article>
   )
 }
@@ -305,10 +330,10 @@ interface EventEditor {
   input: EventInput
 }
 
-export default function Events({ events, members, rsvps, memberId, plan, onPlanConsumed, onSave, onDelete, onRsvp }: EventsProps) {
+export default function Events({ events, members, rsvps, memberId, readOnly = false, plan, onPlanConsumed, onSave, onDelete, onRsvp }: EventsProps) {
   const { locale, t } = useLanguage()
   const [editor, setEditor] = useState<EventEditor | null>(null)
-  const activeEditor: EventEditor | null = editor ?? (plan ? { input: newEvent(plan) } : null)
+  const activeEditor: EventEditor | null = readOnly ? null : editor ?? (plan ? { input: newEvent(plan) } : null)
   const now = currentLocalTime()
   const sortedEvents = [...events].sort((left, right) => `${left.date} ${left.start_time}`.localeCompare(`${right.date} ${right.start_time}`))
   const upcomingEvents = sortedEvents.filter((event) => `${event.date} ${event.end_time ?? event.start_time}` >= `${now.date} ${now.time}`)
@@ -335,6 +360,7 @@ export default function Events({ events, members, rsvps, memberId, plan, onPlanC
         members={members}
         rsvps={rsvps}
         memberId={memberId}
+        readOnly={readOnly}
         managementDisabled={Boolean(activeEditor)}
         onEdit={(current) => openEditor({ id: current.id, input: current })}
         onDelete={onDelete}
@@ -347,7 +373,7 @@ export default function Events({ events, members, rsvps, memberId, plan, onPlanC
     <section aria-labelledby="events-heading" className="grid gap-3 sm:gap-4">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <h2 id="events-heading" className="section-title scroll-mt-6">{t('Cuộc hẹn sắp tới', 'Upcoming events')}</h2>
-        {!activeEditor && <button type="button" className="button button-primary" onClick={() => openEditor({ input: newEvent() })}><span aria-hidden="true">+</span> {t('Tạo cuộc hẹn', 'Create event')}</button>}
+        {!readOnly && !activeEditor && <button type="button" className="button button-primary" onClick={() => openEditor({ input: newEvent() })}><span aria-hidden="true">+</span> {t('Tạo cuộc hẹn', 'Create event')}</button>}
       </header>
 
       {activeEditor && (

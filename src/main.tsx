@@ -2,7 +2,7 @@ import { StrictMode, useLayoutEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Link, Route, Routes } from 'react-router-dom'
 import ThemeToggle from './components/ThemeToggle'
-import { storage } from './lib/storage'
+import { storage, type Profile } from './lib/storage'
 import { applyLanguage, getLanguage, LanguageContext, useLanguage } from './lib/theme'
 import Home from './pages/Home'
 import Group from './pages/Group'
@@ -27,6 +27,7 @@ function LanguageToggle() {
 
 function App() {
   const { t } = useLanguage()
+  const [profile, setProfile] = useState<Profile | null>(() => storage.getProfile())
 
   return (
     <>
@@ -55,8 +56,8 @@ function App() {
         </div>
       )}
       <Routes>
-        <Route path="/" element={<Home />} />
-        <Route path="/g/:id" element={<Group />} />
+        <Route path="/" element={<Home profile={profile} onProfile={setProfile} />} />
+        <Route path="/g/:id" element={<Group profile={profile} onProfile={setProfile} />} />
         <Route path="*" element={<main id="main-content" tabIndex={-1} className="shell py-10"><h1 className="section-title">{t('Không tìm thấy trang', 'Page not found')}</h1><Link className="button mt-4" to="/">{t('Về trang chủ', 'Back to home')}</Link></main>} />
       </Routes>
     </>

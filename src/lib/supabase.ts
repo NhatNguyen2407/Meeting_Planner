@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
-import type { Availability, Group, GroupData, HangoutEvent, Member, RSVP } from './storage'
+import type { Availability, Group, GroupData, HangoutEvent, Member, Profile, RSVP } from './storage'
 
 type Table<T> = {
   Row: { [Key in keyof T]: T[Key] }
@@ -20,6 +20,9 @@ type Database = {
     Views: {}
     Functions: {
       load_group: { Args: { p_group_id: string }; Returns: GroupData | null }
+      register_profile: { Args: { p_profile_id: string; p_username: string }; Returns: Profile }
+      recover_profile: { Args: Record<never, never>; Returns: Profile | null }
+      set_group_archived: { Args: { p_group_id: string; p_archived: boolean }; Returns: Group }
       replace_availability: {
         Args: {
           p_member_id: string
@@ -37,15 +40,33 @@ const anonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined)?.
 
 export const isLocalMode = !url || !anonKey
 
-let scopedClient: { groupId: string; client: SupabaseClient<Database> } | undefined
+interface ProfileHeaders {
+  id: string
+  key: string
+}
 
-export function supabaseForGroup(groupId: string) {
-  if (scopedClient?.groupId !== groupId) {
+let scopedClient: {
+  groupId: string | undefined
+  profileId: string | undefined
+  profileKey: string | undefined
+  client: SupabaseClient<Database>
+} | undefined
+
+export function supabaseForGroup(groupId?: string, profile?: ProfileHeaders | null) {
+  if (!scopedClient || scopedClient.groupId !== groupId || scopedClient.profileId !== profile?.id || scopedClient.profileKey !== profile?.key) {
+    const headers: Record<string, string> = {}
+    if (groupId) headers['x-hangout-group'] = groupId
+    if (profile) {
+      headers['x-hangout-profile-id'] = profile.id
+      headers['x-hangout-profile-key'] = profile.key
+    }
     scopedClient = {
       groupId,
+      profileId: profile?.id,
+      profileKey: profile?.key,
       client: createClient<Database>(url, anonKey, {
         accessToken: async () => null,
-        global: { headers: { 'x-hangout-group': groupId } },
+        global: { headers },
       }),
     }
   }

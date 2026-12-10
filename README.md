@@ -32,7 +32,9 @@ npx vitest run
 
 4. Create a new group, copy its invite link, and open it in a different browser profile. Changes saved in one profile are reflected when the other profile loads the group.
 
-The random group ID in the invite link grants read and edit access for that group. Supabase row-level security scopes anonymous queries to that ID. Anyone with the link can choose any member name, so share it only with people who should have access. The app remembers the chosen member and language in the browser.
+Choose one unique `@username` for your profile and a display name when joining each group. The app remembers the profile and language in the browser. Keep your private profile code so you can use the same username on a different device. In local mode, profiles and groups are limited to the current browser.
+
+The random group ID in the invite link grants access to view and join that group. Supabase row-level security scopes group reads and changes to this link and verifies profiles for member changes. **My groups** shows groups you created or joined. Group members and creators can archive or restore a group. Archived groups keep their availability, events, and RSVPs for reference and become editable again when restored.
 
 Availability and event times are stored as entered. If your group spans time zones, agree on one time zone before choosing dates and times.
 

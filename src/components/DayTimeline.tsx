@@ -30,6 +30,10 @@ interface DayTimelineProps {
   availability: Availability[]
 }
 
+function memberLabel({ name, username }: Member) {
+  return username ? `${name} (@${username})` : name
+}
+
 export default function DayTimeline({ date, members, availability }: DayTimelineProps) {
   const { locale, t } = useLanguage()
   const statusLabels: Record<ResolvedStatus, string> = {
@@ -71,14 +75,18 @@ export default function DayTimeline({ date, members, availability }: DayTimeline
           </div>
           {members.map((member) => {
             const segments = resolveMemberTimeline(dayRows, member.id, date, daytime)
+            const label = memberLabel(member)
             return (
               <div key={member.id} className="grid grid-cols-[8rem_minmax(0,1fr)] items-center sm:grid-cols-[9rem_minmax(0,1fr)]">
                 <div className="sticky left-0 z-10 flex min-w-0 items-center gap-2 self-stretch border-r border-[var(--line)] bg-[var(--surface)] px-3.5 py-2.5 text-sm font-medium sm:px-5">
                   <MemberAvatar member={member} className="size-6 text-[0.6875rem]" />
-                  <span className="min-w-0 leading-4 [overflow-wrap:anywhere]">{member.name}</span>
+                  <div className="min-w-0 leading-4 [overflow-wrap:anywhere]">
+                    <span className="block">{member.name}</span>
+                    {member.username && <span className="muted block text-xs font-normal">@{member.username}</span>}
+                  </div>
                 </div>
                 <div className="relative mx-3.5 my-2 min-h-6 overflow-hidden rounded-sm bg-[var(--surface-soft)] sm:mx-5">
-                  <ul aria-label={t(`Khung giờ của ${member.name}`, `Availability for ${member.name}`)}>
+                  <ul aria-label={t(`Khung giờ của ${label}`, `Availability for ${label}`)}>
                     {segments.map((segment) => {
                       const start = parseTime(segment.start_time)
                       const end = parseTime(segment.end_time)
@@ -131,7 +139,7 @@ export default function DayTimeline({ date, members, availability }: DayTimeline
         </div>
         {missing.length > 0 && (
           <p className="break-words text-sm muted">
-            <span className="font-medium text-[var(--ink)]">{t('Chưa điền lịch', 'No availability entered')}</span> · {missing.map((member) => member.name).join(', ')}
+            <span className="font-medium text-[var(--ink)]">{t('Chưa điền lịch', 'No availability entered')}</span> · {missing.map(memberLabel).join(', ')}
           </p>
         )}
       </footer>
