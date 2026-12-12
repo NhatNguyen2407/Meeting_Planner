@@ -2,6 +2,12 @@
 
 A Jetpack Compose client for the existing Hangout Planner service. Android 8.0 or later is required. The app uses the same profiles, group IDs, schedules, and events as the web app. Paste a web invite from **Join with a link**, or use an Android invite intent. Use the private profile recovery code to open the same profile on another device.
 
+## Try the agenda in 0.3.0
+
+In **Events**, open a day’s **Add next stop** action to start after the latest planned finish. **Places from this group** lets you reuse a venue and map link. Each event has its own share button. Event links grant access to the entire group. Recipients can see the event before joining and must join to RSVP.
+
+If Android opens a web invite in the browser, copy the link and paste it into **Join with a link** in the app. This also works when the website still runs an older version that opens the group without highlighting the event.
+
 ## Build and test
 
 Use JDK 21 and Android SDK Platform 36 with Build Tools 36.0.0. Set these build-time environment variables with the existing project URL and frontend publishable key.

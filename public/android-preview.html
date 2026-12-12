@@ -52,14 +52,24 @@
         </div>
       </section>
       <section data-screen="events" hidden>
-        <h2>Upcoming events</h2>
-        <article class="hp-event">
-          <h3 id="hp-event-title">Weekend coffee</h3>
-          <div class="hp-details">
-            <div class="hp-meta"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M6,5H18Q20,5 20,7V19Q20,21 18,21H6Q4,21 4,19V7Q4,5 6,5Z M8,3V7 M16,3V7 M4,10H20 M8,14H9 M12,14H13 M16,14H17 M8,17H9 M12,17H13" stroke-width="1.7"/></svg><span id="hp-event-date">Sat, 12 Dec 2026</span></div>
-            <div class="hp-meta"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M21,12A9,9 0 1,1 3,12A9,9 0 1,1 21,12Z M12,7V12L15,14" stroke-width="1.7"/></svg><span id="hp-event-time">18:00–20:00</span></div>
-            <div class="hp-meta"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M19,10C19,15.2 12,21 12,21S5,15.2 5,10A7,7 0 1,1 19,10Z M14.5,10A2.5,2.5 0 1,1 9.5,10A2.5,2.5 0 1,1 14.5,10Z" stroke-width="1.7"/></svg>District 1</div>
-          </div>
+        <div class="hp-agenda-top">
+          <h2 id="hp-agenda-title">Agenda</h2>
+          <button type="button" class="hp-primary" id="hp-new">+ Create event</button>
+        </div>
+        <div id="hp-agenda"></div>
+        <template id="hp-day-template">
+          <h3 class="hp-date-heading"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M6,5H18Q20,5 20,7V19Q20,21 18,21H6Q4,21 4,19V7Q4,5 6,5Z M8,3V7 M16,3V7 M4,10H20 M8,14H9 M12,14H13 M16,14H17 M8,17H9 M12,17H13" stroke-width="1.7"/></svg><span></span></h3>
+        </template>
+        <template id="hp-event-template">
+          <article class="hp-event">
+            <div class="hp-agenda-top">
+              <div>
+                <div class="hp-meta"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M21,12A9,9 0 1,1 3,12A9,9 0 1,1 21,12Z M12,7V12L15,14" stroke-width="1.7"/></svg><span data-time></span></div>
+                <h3 data-title></h3>
+              </div>
+              <button type="button" class="hp-icon" data-share><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5,10.7L15.5,6.7 M8.5,13.3L15.5,17.3 M8.7,12A2.7,2.7 0 1,1 3.3,12A2.7,2.7 0 1,1 8.7,12Z M20.7,5.5A2.7,2.7 0 1,1 15.3,5.5A2.7,2.7 0 1,1 20.7,5.5Z M20.7,18.5A2.7,2.7 0 1,1 15.3,18.5A2.7,2.7 0 1,1 20.7,18.5Z" stroke-width="1.7"/></svg></button>
+            </div>
+            <div class="hp-meta" data-venue><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M19,10C19,15.2 12,21 12,21S5,15.2 5,10A7,7 0 1,1 19,10Z M14.5,10A2.5,2.5 0 1,1 9.5,10A2.5,2.5 0 1,1 14.5,10Z" stroke-width="1.7"/></svg><span></span></div>
           <div class="hp-responses">
             <h3>RSVPs</h3>
             <div class="hp-choices" aria-label="Your RSVP">
@@ -67,9 +77,10 @@
               <button class="hp-chip" data-rsvp="maybe" aria-pressed="false" type="button"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M21,12A9,9 0 1,1 3,12A9,9 0 1,1 21,12Z M9.4,9.3C9.6,7.9 10.7,7.1 12,7.1C13.7,7.1 14.8,8.2 14.8,9.6C14.8,11.3 12,11.7 12,13.5 M12,16.7V16.8" stroke-width="1.7"/></svg><span>Maybe (1)</span></button>
               <button class="hp-chip" data-rsvp="cant" aria-pressed="false" type="button"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M6,6L18,18 M18,6L6,18" stroke-width="1.7"/></svg><span>Can’t (0)</span></button>
             </div>
-            <div class="hp-meta" id="hp-rsvp-note" aria-live="polite">Going · An, Bình, Minh</div>
+            <div class="hp-meta" data-note aria-live="polite">Going · An, Bình, Minh</div>
           </div>
-        </article>
+          </article>
+        </template>
       </section>
     </main>
     <nav class="hp-tabs" aria-label="Group tabs">
@@ -99,10 +110,22 @@
     </dialog>
     <dialog class="hp-dialog" id="hp-plan-sheet" aria-label="Plan a hangout">
       <form method="dialog" class="hp-form">
-        <h3>Plan a hangout</h3>
+        <h3>New event</h3>
         <p class="hp-meta" id="hp-plan-date"></p>
         <label class="hp-field">Title<input type="text" id="hp-plan-title" maxlength="60" value="Weekend hangout"></label>
-        <div class="hp-footer"><button class="hp-action" value="cancel">Cancel</button><button class="hp-primary" value="save"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M5,12.5L9.5,17L19,7.5" stroke-width="1.7"/></svg>Save</button></div>
+        <label class="hp-field">Start time<input type="time" id="hp-plan-start" required></label>
+        <label class="hp-field">Places from this group<select id="hp-places"></select></label>
+        <label class="hp-field">Location<input id="hp-location" maxlength="90"></label>
+        <div class="hp-footer"><button class="hp-action" value="cancel" formnovalidate>Cancel</button><button class="hp-primary" value="save"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M5,12.5L9.5,17L19,7.5" stroke-width="1.7"/></svg>Save</button></div>
+      </form>
+    </dialog>
+    <dialog class="hp-dialog" id="hp-event-share" aria-label="Share event">
+      <form method="dialog" class="hp-form">
+        <h3>Share event</h3>
+        <p id="hp-invite-title"></p>
+        <p>Anyone with this link can see the whole group and join while it’s active.</p>
+        <p class="hp-meta">This sample lets you see what a friend would open.</p>
+        <div class="hp-footer"><button class="hp-action" value="cancel">Cancel</button><button class="hp-primary" value="open">View shared event</button></div>
       </form>
     </dialog>
     <dialog class="hp-dialog" id="hp-share-sheet" aria-label="Share invite">
@@ -189,7 +212,23 @@
   #hangout-android-chat .hp-heat .hp-date[data-free="3"], #hangout-android-chat .hp-heat .hp-date[data-free="4"], #hangout-android-chat .hp-heat .hp-date[data-free="5"] { background: color-mix(in srgb, var(--free) 18%, var(--paper)); }
   #hangout-android-chat .hp-heat .hp-date[aria-pressed="true"] { box-shadow: inset 0 0 0 1.5px var(--accent); color: var(--ink); }
   #hangout-android-chat .hp-heat small { color: var(--muted); font-size: 11px; }
-  #hangout-android-chat .hp-event { gap: 11px; }
+  #hangout-android-chat .hp-event { gap: 10px; background: var(--paper); border: 1px solid var(--line); border-radius: 13px; margin: 12px 0 0; }
+  #hangout-android-chat .hp-event [data-title] { margin-top: 5px; overflow-wrap: anywhere; font-weight: 600; }
+  #hangout-android-chat .hp-agenda-top { display: flex; gap: 8px; justify-content: space-between; align-items: center; }
+  #hangout-android-chat .hp-agenda-top > div { min-width: 0; }
+  #hangout-android-chat .hp-agenda-top h2 { margin: 0; }
+  #hangout-android-chat .hp-date-heading { display: flex; align-items: center; margin: 16px 0 8px; gap: 8px; color: var(--accent); font-size: 14px; font-weight: 600; }
+  #hangout-android-chat .hp-date-heading::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+  #hangout-android-chat #hp-agenda { padding-bottom: 4px; }
+  #hangout-android-chat .hp-event .hp-chip { display: flex; flex: 1; padding: 6px 2px; gap: 3px; flex-direction: column; font-size: 13px; }
+  #hangout-android-chat .hp-event .hp-chip[aria-pressed="true"] { border-color: currentColor; }
+  #hangout-android-chat .hp-event [data-rsvp="going"][aria-pressed="true"] { color: var(--free); background: color-mix(in srgb,var(--free) 12%,var(--paper)); }
+  #hangout-android-chat .hp-event [data-rsvp="maybe"][aria-pressed="true"] { color: var(--unsure); background: color-mix(in srgb,var(--unsure) 12%,var(--paper)); }
+  #hangout-android-chat .hp-event [data-rsvp="cant"][aria-pressed="true"] { color: var(--busy); background: color-mix(in srgb,var(--busy) 12%,var(--paper)); }
+  #hangout-android-chat .hp-phone:has([data-screen="events"]:not([hidden])) { height: clamp(460px, 90dvh, 840px); min-height: 0; }
+  #hangout-android-chat .hp-content { overflow-y: auto; }
+  #hangout-android-chat #hp-invite-title { overflow-wrap: anywhere; }
+  #hangout-android-chat .hp-field { min-width: 0; }
   #hangout-android-chat .hp-details { display: flex; flex-wrap: wrap; gap: 7px 14px; }
   #hangout-android-chat .hp-responses { border-top: 1px solid var(--line); padding-top: 10px; display: grid; gap: 8px; }
   #hangout-android-chat .hp-choices { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
@@ -226,10 +265,18 @@
   const dateText = number => new Intl.DateTimeFormat('en-GB',{weekday:'short',day:'numeric',month:'short',year:'numeric'}).format(new Date(2026,11,number));
   const row = get('availability-sheet');
   const planner = get('plan-sheet');
-  let rsvp = '';
-  let startingCounts = [3,1,0];
+  const events = [
+    {day: 13, title: 'Sourdough & coffee', start: '09:00', end: '10:30', place: 'Mơ Coffee', counts: [2,1,0]},
+    {day: 13, title: 'Noodle lunch', start: '12:00', end: '13:00', place: 'Nếp', counts: [1,0,0]},
+    {day: 19, title: 'Weekend walk', start: '17:00', end: '18:00', place: 'Tao Đàn Park', counts: [3,1,0]},
+  ];
+  let planDay = 13, suggestedEnd = '', sharedEvent;
+  const toMinutes = t => Number(t.slice(0,2))*60 + Number(t.slice(3));
+  const time = minutes => [Math.floor(minutes/60),minutes%60].map(n=>String(n).padStart(2,'0')).join(':');
 
   function show(screen) {
+    if (screen === 'events') renderAgenda();
+    root.querySelector('.hp-content').scrollTop = 0;
     root.querySelectorAll('[data-screen]').forEach(panel => panel.hidden = panel.dataset.screen !== screen);
     tabs.forEach(button => button.setAttribute('aria-pressed', button.dataset.tab === screen));
     root.querySelector('.hp-tabs').hidden = screen === 'home';
@@ -310,33 +357,93 @@
     cell.setAttribute('aria-label', dateText(day) + ', ' + status);
     selectDate(day, false);
   });
-  get('plan').addEventListener('click', () => {
-    get('plan-date').textContent = dateText(groupDay) + ' · 17:00–21:00';
-    get('plan-title').value = 'Weekend hangout';
+  function plan(number, start, end = '') {
+    planDay = number;
+    suggestedEnd = end;
+    get('plan-date').textContent = dateText(number);
+    get('plan-title').value = end ? 'Weekend hangout' : '';
+    get('plan-start').value = start;
+    get('location').value = '';
+    get('places').replaceChildren(new Option('Choose a place', ''));
+    const names = new Set(events.map(event => event.place).filter(Boolean));
+    for (const name of [...names].slice(0,5)) get('places').add(new Option(name,name));
     planner.returnValue = '';
     planner.showModal();
-  });
-  const rsvpButtons = [...root.querySelectorAll('[data-rsvp]')];
-  function renderRsvp() {
-    rsvpButtons.forEach((button,index) => {
-      const selected = button.dataset.rsvp === rsvp;
-      button.setAttribute('aria-pressed', selected);
-      button.querySelector('span').textContent = ['Going','Maybe','Can’t'][index] + ' (' + (startingCounts[index] + Number(selected)) + ')';
-    });
-    get('rsvp-note').textContent = rsvp ? 'Your RSVP · ' + {going:'Going',maybe:'Maybe',cant:'Can’t'}[rsvp]
-      : (startingCounts[0] ? 'Going · An, Bình, Minh' : '');
   }
+  get('places').onchange = () => { get('location').value = get('places').value; };
+  get('plan').onclick = () => plan(groupDay, '17:00', '21:00');
+  get('new').onclick = () => plan(groupDay, '18:00');
   planner.addEventListener('close', () => {
     if (planner.returnValue !== 'save') return;
-    get('event-title').textContent = get('plan-title').value.trim() || 'Weekend hangout';
-    get('event-date').textContent = dateText(groupDay);
-    get('event-time').textContent = '17:00–21:00';
-    rsvp = '';
-    startingCounts = [0,0,0];
-    renderRsvp();
+    const start = get('plan-start').value;
+    const item = {
+      day: planDay, title: get('plan-title').value.trim() || 'Weekend hangout',
+      start, end: suggestedEnd > start ? suggestedEnd : '', place: get('location').value.trim(), counts: [0,0,0]
+    };
+    events.push(item);
     show('events');
+    get('agenda').querySelectorAll('article')[events.indexOf(item)].scrollIntoView({block:'nearest'});
   });
-  rsvpButtons.forEach(button => button.addEventListener('click', () => { rsvp = button.dataset.rsvp; renderRsvp(); }));
+  function eventCard(item) {
+    const card = get('event-template').content.firstElementChild.cloneNode(true);
+    card.querySelector('[data-time]').textContent = item.start + (item.end ? '–' + item.end : '');
+    card.querySelector('[data-title]').textContent = item.title;
+    card.querySelector('[data-venue]').hidden = !item.place;
+    card.querySelector('[data-venue] span').textContent = item.place;
+    const share = card.querySelector('[data-share]');
+    share.setAttribute('aria-label','Share ' + item.title);
+    share.onclick = () => {
+      sharedEvent = item;
+      get('invite-title').textContent = [item.title, dateText(item.day), item.start, item.place].filter(Boolean).join(' · ');
+      get('event-share').returnValue = '';
+      get('event-share').showModal();
+    };
+    const buttons = [...card.querySelectorAll('[data-rsvp]')];
+    const names = ['Going','Maybe','Can’t go'];
+    function updateRsvp() {
+      buttons.forEach((button,index) => {
+        const selected = item.rsvp === index;
+        button.setAttribute('aria-pressed', selected);
+        button.querySelector('span').textContent = names[index] + ' (' + (item.counts[index] + Number(selected)) + ')';
+      });
+      const note = card.querySelector('[data-note]');
+      note.textContent = item.rsvp != null ? 'Your RSVP · ' + names[item.rsvp] :
+        (item.counts[0] ? 'Going · ' + ['An','Bình','Minh'].slice(0,item.counts[0]).join(', ') : '');
+      note.hidden = !note.textContent;
+    }
+    buttons.forEach((button,index) => { button.onclick = () => { item.rsvp = index; updateRsvp(); }; });
+    updateRsvp();
+    return card;
+  }
+  function renderAgenda(focus = null) {
+    const agenda = get('agenda');
+    agenda.replaceChildren();
+    get('new').hidden = !!focus;
+    get('agenda-title').textContent = focus ? 'Shared event' : 'Agenda';
+    events.sort((a,b) => a.day - b.day || a.start.localeCompare(b.start));
+    const visible = focus ? [focus] : events;
+    for (const number of new Set(visible.map(event => event.day))) {
+      const heading = get('day-template').content.firstElementChild.cloneNode(true);
+      heading.querySelector('span').textContent = dateText(number);
+      const stops = visible.filter(event => event.day === number);
+      agenda.append(heading, ...stops.map(eventCard));
+      const next = Math.max(...stops.map(item => item.end ? toMinutes(item.end) : toMinutes(item.start) + 60));
+      if (focus || next < 1440) {
+        const action = document.createElement('button');
+        action.className = 'hp-action';
+        action.textContent = focus ? 'Show all events' : '+ Add next stop · ' + time(next);
+        action.onclick = () => focus ? show('events') : plan(number,time(next));
+        agenda.append(action);
+      }
+    }
+  }
+  get('event-share').addEventListener('close', () => {
+    if (get('event-share').returnValue === 'open') {
+      renderAgenda(sharedEvent);
+      root.querySelector('.hp-content').scrollTop = 0;
+    }
+  });
+  if (location.hash === '#events') show('events');
 })();
 </script>
 

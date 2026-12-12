@@ -24,8 +24,8 @@ android {
         applicationId = "com.hangoutplanner.android"
         minSdk = 26
         targetSdk = 36
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.3.0"
 
         buildConfigField("String", "SUPABASE_URL", buildString("HANGOUT_SUPABASE_URL"))
         buildConfigField("String", "SUPABASE_PUBLISHABLE_KEY", buildString("HANGOUT_SUPABASE_PUBLISHABLE_KEY"))

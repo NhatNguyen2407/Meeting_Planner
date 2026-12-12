@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import Events, { type EventPlan } from '../components/Events'
 import MyCalendar from '../components/MyCalendar'
 import Overview from '../components/Overview'
 import WhoAreYou, { MemberAvatar, ProfileSetup } from '../components/WhoAreYou'
-import { storage, type Availability, type EventInput, type GroupData, type Profile, type RSVP } from '../lib/storage'
+import { storage, uuidPattern, type Availability, type EventInput, type GroupData, type Profile, type RSVP } from '../lib/storage'
 import type { TimeRange } from '../lib/timeRanges'
 import { useLanguage } from '../lib/theme'
 
@@ -36,6 +36,9 @@ export default function Group({ profile, onProfile }: ProfileProps) {
 
 function GroupWorkspace({ id, profile, onProfile }: ProfileProps & { id: string }) {
   const { t } = useLanguage()
+  const [params, setParams] = useSearchParams()
+  const eventIds = params.getAll('event')
+  const linkedEventId = eventIds.length === 1 && uuidPattern.test(eventIds[0]) ? eventIds[0].toLowerCase() : null
   const [data, setData] = useState<GroupData | null | undefined>(undefined)
   const [loadError, setLoadError] = useState(false)
   const [showArchiveProfile, setShowArchiveProfile] = useState(false)
@@ -121,7 +124,11 @@ function GroupWorkspace({ id, profile, onProfile }: ProfileProps & { id: string 
   }
 
   function openTab(next: Tab) {
-    if (next === tab) return
+    if (linkedEventId) {
+      const rest = new URLSearchParams(params)
+      rest.delete('event')
+      setParams(rest, { replace: true })
+    } else if (next === tab) return
     setTab(next)
     window.scrollTo(0, 0)
     void load()
@@ -151,7 +158,8 @@ function GroupWorkspace({ id, profile, onProfile }: ProfileProps & { id: string 
   const isArchived = Boolean(data.group.archived_at)
   const canArchive = Boolean(profileId && (currentMember || data.group.creator_profile_id === profileId))
   const showWorkspace = (isArchived || Boolean(currentMember)) && !showArchiveProfile
-  const visibleTab = tab === 'calendar' && !currentMember ? 'overview' : tab
+  const visibleTab = linkedEventId ? 'events' : tab === 'calendar' && !currentMember ? 'overview' : tab
+  const showEvents = showWorkspace ? visibleTab === 'events' : !isArchived && Boolean(linkedEventId)
 
   async function toggleArchive() {
     if (!canArchive || archiving) return
@@ -206,8 +214,8 @@ function GroupWorkspace({ id, profile, onProfile }: ProfileProps & { id: string 
   return (
     <>
       <main id="main-content" tabIndex={-1} className="shell group-main">
-        <div className="group-heading">
-          <div className="min-w-0">
+        <div className="group-heading relative">
+          <div className={`min-w-0 ${canArchive && !isArchived ? 'pr-12' : ''}`}>
             <h1 className="group-title">{data.group.name}</h1>
             <div className="group-members">
               {memberCount > 0 && (
@@ -218,7 +226,7 @@ function GroupWorkspace({ id, profile, onProfile }: ProfileProps & { id: string 
               <span>{t(`${memberCount} thành viên`, `${memberCount} ${memberCount === 1 ? 'member' : 'members'}`)}</span>
             </div>
           </div>
-          <div className="group-share">
+          <div className={`group-share max-sm:w-full ${canArchive && !isArchived ? 'sm:pr-11' : ''}`}>
             <div className="group-actions">
               {currentMember && (
                 <div className="person-label">
@@ -237,13 +245,22 @@ function GroupWorkspace({ id, profile, onProfile }: ProfileProps & { id: string 
             </div>
             {!storage.isLocal && <p className="invite-access" id="invite-access">{t('Ai có liên kết mời đều có thể xem và tham gia nhóm.', 'Anyone with the invite link can view and join this group.')}</p>}
           </div>
+          {canArchive && !isArchived && (
+            <button type="button" className="muted absolute top-2 right-2 grid size-11 place-items-center rounded-xl hover:bg-[var(--surface-soft)] sm:top-1/2 sm:-translate-y-1/2"
+              title={t('Lưu trữ nhóm', 'Archive group')} aria-label={t('Lưu trữ nhóm', 'Archive group')}
+              disabled={archiving} onClick={() => void toggleArchive()}>
+              <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+                <rect x="3" y="4" width="18" height="5" rx="1.5"/><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M10 13h4"/>
+              </svg>
+            </button>
+          )}
         </div>
-        {(isArchived || canArchive) && (
+        {(isArchived || archiveError) && (
           <div className="archive-controls">
             {isArchived && <p className="muted text-sm" role="status">{t('Nhóm đã lưu trữ. Khôi phục để chỉnh sửa.', 'This group is archived. Restore it to make changes.')}</p>}
-            {canArchive && (
+            {isArchived && canArchive && (
               <button type="button" className="button" disabled={archiving} onClick={() => void toggleArchive()}>
-                {archiving ? t('Đang cập nhật…', 'Updating…') : isArchived ? t('Khôi phục nhóm', 'Restore group') : t('Lưu trữ nhóm', 'Archive group')}
+                {archiving ? t('Đang cập nhật…', 'Updating…') : t('Khôi phục nhóm', 'Restore group')}
               </button>
             )}
             {isArchived && !profile && (
@@ -255,6 +272,12 @@ function GroupWorkspace({ id, profile, onProfile }: ProfileProps & { id: string 
           </div>
         )}
         {copyState === 'manual' && <label className="mb-4 block text-sm font-semibold">{t('Sao chép địa chỉ liên kết mời', 'Copy this invite link')}<input className="field mt-2 block w-full" ref={manualLink} value={inviteLink} readOnly /></label>}
+        {showEvents && (
+          <Events events={data.events} members={data.members} rsvps={data.rsvps} memberId={currentMember?.id ?? ''}
+            linkedEventId={linkedEventId} onShowAgenda={() => openTab('events')}
+            plan={plan} onPlanConsumed={() => setPlan(null)} onSave={saveEvent} onDelete={deleteEvent}
+            onRsvp={setRsvp} readOnly={isArchived || !currentMember} joining={!showWorkspace} />
+        )}
         {!showWorkspace ? (
           profile ? (
             <WhoAreYou profile={profile} members={data.members.filter((member) => !member.profile_id)} preferredMemberId={storage.getPerson(id)} onJoin={joinGroup} />
@@ -263,7 +286,6 @@ function GroupWorkspace({ id, profile, onProfile }: ProfileProps & { id: string 
           <>
             {visibleTab === 'calendar' && currentMember && <MyCalendar key={currentMember.id} memberId={currentMember.id} availability={data.availability} onChange={changeAvailability} readOnly={isArchived} />}
             {visibleTab === 'overview' && <Overview members={data.members} availability={data.availability} onPlan={isArchived ? undefined : planHangout} />}
-            {visibleTab === 'events' && <Events events={data.events} members={data.members} rsvps={data.rsvps} memberId={currentMember?.id ?? ''} plan={plan} onPlanConsumed={() => setPlan(null)} onSave={saveEvent} onDelete={deleteEvent} onRsvp={setRsvp} readOnly={isArchived} />}
           </>
         )}
       </main>

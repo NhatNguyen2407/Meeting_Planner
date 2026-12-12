@@ -118,7 +118,7 @@ class MainActivity : ComponentActivity() {
 
     private fun acceptInvite(intent: Intent) {
         if (intent.action == Intent.ACTION_VIEW) {
-            intent.dataString?.let(::inviteGroupId)?.let(model::openGroup)
+            intent.dataString?.let(::parseInvite)?.let { model.openGroup(it.groupId, it.eventId) }
         }
     }
 }
@@ -139,8 +139,8 @@ private fun PlannerApp(model: PlannerViewModel) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val scope = rememberCoroutineScope()
     val messages = remember { SnackbarHostState() }
-    var overlay by rememberSaveable { mutableStateOf<DialogType?>(null) }
-    var menu by rememberSaveable { mutableStateOf(false) }
+    var overlay by rememberSaveable(groupId, model.linkedEventId) { mutableStateOf<DialogType?>(null) }
+    var menu by rememberSaveable(groupId, model.linkedEventId) { mutableStateOf(false) }
     var createAfterProfile by rememberSaveable { mutableStateOf(false) }
     var recoverMode by rememberSaveable { mutableStateOf(false) }
 
@@ -300,6 +300,8 @@ private fun PlannerApp(model: PlannerViewModel) {
                             GroupTab.Overview -> OverviewScreen(data, lang, canPlan, model::planEvent)
                             GroupTab.Events -> EventsScreen(
                                 data = data, member = member, lang = lang, busy = model.writing,
+                                linkedEventId = model.linkedEventId,
+                                onShowAgenda = { model.selectTab(GroupTab.Events) }, onJoin = ::startJoin,
                                 draft = model.eventDraft, onConsumeDraft = model::consumeDraft,
                                 onSave = { input, id -> model.saveEvent(groupId, input, id) },
                                 onDelete = { id -> model.deleteEvent(groupId, id) },
@@ -336,11 +338,13 @@ private fun PlannerApp(model: PlannerViewModel) {
             onSubmit = { model.createGroup(it); overlay = null },
         )
         DialogType.Invite -> TextInputDialog(
-            title = lang.text("Mở lời mời", "Join with a link"), label = lang.text("Link nhóm", "Group link"),
+            title = lang.text("Mở lời mời", "Join with a link"), label = lang.text("Liên kết nhóm hoặc cuộc hẹn", "Group or event link"),
             action = lang.text("Mở nhóm", "Open group"), lang = lang, busy = model.writing, onClose = { overlay = null },
+            normalize = ::inviteLine,
             onSubmit = {
-                val id = inviteGroupId(it) ?: throw UserInputError(lang.text("Link nhóm không hợp lệ.", "Enter a valid Hangout Planner invite."))
-                model.openGroup(id)
+                val invite = parseInvite(it)
+                    ?: throw UserInputError(lang.text("Liên kết mời không hợp lệ.", "Enter a valid Hangout Planner invite."))
+                model.openGroup(invite.groupId, invite.eventId)
                 overlay = null
             },
         )
@@ -598,11 +602,11 @@ private fun JoinDialog(data: GroupData, lang: Lang, busy: Boolean, onClose: () -
 
 @Composable
 private fun TextInputDialog(title: String, label: String, action: String, lang: Lang, busy: Boolean,
-    onClose: () -> Unit, onSubmit: suspend (String) -> Unit) {
+    onClose: () -> Unit, normalize: (String) -> String = { it }, onSubmit: suspend (String) -> Unit) {
     var value by rememberSaveable { mutableStateOf("") }
     SubmitDialog(title, action, value.isNotBlank(), busy, lang, onClose, onSubmit = { onSubmit(value.trim()) }) {
         OutlinedTextField(
-            value = value, onValueChange = { value = it.take(512) }, label = { Text(label) }, singleLine = true,
+            value = value, onValueChange = { value = normalize(it).take(512) }, label = { Text(label) }, singleLine = true,
             enabled = !busy, modifier = Modifier.fillMaxWidth(),
         )
     }

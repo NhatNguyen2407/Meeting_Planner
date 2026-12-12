@@ -437,13 +437,8 @@ class PlannerRepository(context: Context) {
             if (input.start !in 0..1439 || input.end?.let { it !in (input.start + 1)..1440 } == true) {
                 throw PlannerException(PlannerError.InvalidInput)
             }
-            val mapLink = input.mapLink?.trim()?.takeUnless { it.isEmpty() }
-            if (mapLink != null) {
-                val uri = runCatching { URI(mapLink) }.getOrNull()
-                if (uri?.scheme?.lowercase(Locale.ROOT) !in listOf("http", "https") || uri?.host.isNullOrEmpty()) {
-                    throw PlannerException(PlannerError.InvalidInput)
-                }
-            }
+            val mapLink = safeMapLink(input.mapLink)
+            if (!input.mapLink.isNullOrBlank() && mapLink == null) throw PlannerException(PlannerError.InvalidInput)
             return input.copy(
                 title = requireText(input.title),
                 date = validDate(input.date),

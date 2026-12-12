@@ -1,6 +1,12 @@
 # Hangout Planner
 
-Hangout Planner is a Vietnamese-language app for sharing availability, finding a time that works for the group, and planning hangouts with RSVPs.
+Hangout Planner helps groups share availability, find a time that works, and plan hangouts with RSVPs. The web and Android apps support Vietnamese and English.
+
+## Plan a day together
+
+Open **Events** to see each day’s agenda in time order. **Add next stop** suggests the latest finish time that day. For an event with no end time, the suggestion assumes one hour. You can edit the time before saving. Suggestions stop at midnight. **Places from this group** fills in a venue and its map link from up to five distinct places, starting with recent visits and then upcoming plans.
+
+Use the share icon on a stop to send a link like `/g/<group-id>?event=<event-id>`. The message includes the title, date, time and location. Notes stay out of the message. **Anyone with the link can see the group, including notes, and join it to RSVP.** Share only with people you want in the group. In local mode the link works only in the same browser profile.
 
 ## Run locally
 
@@ -22,7 +28,7 @@ npx vitest run
 
 The Kotlin and Jetpack Compose project lives in [android/](android/README.md). It connects to the same Supabase backend as the web app.
 
-Open `/android-preview.html` to explore the Android design with sample data. Vite includes this page in the normal web build.
+Open `/android-preview.html` to explore the Android design or `/android-preview.html#events` to try the agenda. This English-language demo uses sample data and simulates sharing. Vite includes it in the web build.
 
 ## Connect Supabase
 

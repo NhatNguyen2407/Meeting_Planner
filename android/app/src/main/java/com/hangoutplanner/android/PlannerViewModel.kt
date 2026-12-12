@@ -14,16 +14,22 @@ import java.net.URI
 import java.time.LocalDate
 import java.util.Locale
 
-private val groupIdPattern = Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+private val uuidPattern = Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 private const val webHost = "hangout-planner-sand.vercel.app"
 private val webHosts = setOf(webHost, "hangout-planner-pilot-nhat2407.john-bibibi.chatgpt.site")
 
-fun inviteLink(id: String): String = "https://$webHost/g/$id"
+data class Invite(val groupId: String, val eventId: String? = null)
 
-fun inviteGroupId(input: String): String? {
+fun inviteLink(id: String, eventId: String? = null): String =
+    "https://$webHost/g/$id" + (eventId?.let { "?event=$it" } ?: "")
+
+// Pasted share messages can be longer than the text field. Extract the link first.
+fun inviteLine(input: String) = input.trimEnd().substringAfterLast('\n')
+
+fun parseInvite(input: String): Invite? {
     val text = input.trim()
     val lower = text.lowercase(Locale.ROOT)
-    if (groupIdPattern.matches(lower)) return lower
+    if (uuidPattern.matches(lower)) return Invite(lower)
     val uri = runCatching { URI(text) }.getOrNull() ?: return null
     if (uri.userInfo != null || uri.port != -1) return null
     val id = when {
@@ -33,7 +39,10 @@ fun inviteGroupId(input: String): String? {
             uri.path.removeSuffix("/").removePrefix("/")
         else -> null
     }
-    return id?.lowercase(Locale.ROOT)?.takeIf(groupIdPattern::matches)
+    val groupId = id?.lowercase(Locale.ROOT)?.takeIf(uuidPattern::matches) ?: return null
+    val eventId = uri.rawQuery?.split('&')?.filter { it.substringBefore('=') == "event" }
+        ?.singleOrNull()?.substringAfter('=')?.lowercase(Locale.ROOT)?.takeIf(uuidPattern::matches)
+    return Invite(groupId, eventId)
 }
 
 enum class GroupTab { Calendar, Overview, Events }
@@ -71,6 +80,8 @@ class PlannerViewModel(application: Application) : AndroidViewModel(application)
         private set
     var eventDraft by mutableStateOf<EventInput?>(null)
         private set
+    var linkedEventId by mutableStateOf<String?>(null)
+        private set
 
     init {
         refreshHome()
@@ -86,14 +97,15 @@ class PlannerViewModel(application: Application) : AndroidViewModel(application)
         preferences.edit().putString("theme", value.name).apply()
     }
 
-    fun openGroup(id: String) {
+    fun openGroup(id: String, eventId: String? = null) {
         if (activeId != id) {
             groupJob?.cancel()
             data = null
             activeId = id
-            eventDraft = null
-            tab = GroupTab.Calendar
         }
+        eventDraft = null
+        linkedEventId = eventId
+        tab = if (eventId == null) GroupTab.Calendar else GroupTab.Events
         refreshGroup()
     }
 
@@ -104,10 +116,12 @@ class PlannerViewModel(application: Application) : AndroidViewModel(application)
         groupError = null
         groupLoading = false
         eventDraft = null
+        linkedEventId = null
         refreshHome()
     }
 
     fun selectTab(value: GroupTab) {
+        linkedEventId = null
         tab = value
     }
 
@@ -115,7 +129,7 @@ class PlannerViewModel(application: Application) : AndroidViewModel(application)
         val start = if (window == TimeRange(0, 1440)) 1080 else window.start
         val end = window.end.takeUnless { window == TimeRange(0, 1440) }
         eventDraft = EventInput("", date, start, end, "", null, "")
-        tab = GroupTab.Events
+        selectTab(GroupTab.Events)
     }
 
     fun consumeDraft() {

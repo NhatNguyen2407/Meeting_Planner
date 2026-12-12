@@ -65,7 +65,7 @@ const palette = [
   '#157f67', '#aa5537', '#5546a5', '#1c72a1', '#a83b68', '#788228',
   '#a3641b', '#3457a6', '#9946a1', '#297c79', '#ad4544', '#5f7454',
 ]
-const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+export const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const profileKeyPattern = /^[a-f0-9]{64}$/
 const usernamePattern = /^[a-z0-9_.]{3,24}$/
 const localProfilesKey = 'hangout-planner:profiles'

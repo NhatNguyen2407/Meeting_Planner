@@ -29,6 +29,16 @@ export function isValidRange({ start_time, end_time }: TimeRange): boolean {
   return parseTime(start_time) < parseTime(end_time)
 }
 
+export function nextStopStart(day: readonly { start_time: string, end_time: string | null }[]): string | null {
+  if (!day.length) return null
+  let latest = 0
+  for (const { start_time, end_time } of day) {
+    const finish = end_time === null ? parseTime(start_time) + 60 : parseTime(end_time)
+    latest = Math.max(latest, finish)
+  }
+  return latest < 1440 ? formatTime(latest) : null
+}
+
 export function rangesOverlap(left: TimeRange, right: TimeRange): boolean {
   return (
     isValidRange(left) &&

@@ -6,7 +6,7 @@ import {
   resolveMemberTimeline,
   type AvailabilityRow,
 } from './freeCount'
-import { ALL_DAY } from './timeRanges'
+import { ALL_DAY, nextStopStart } from './timeRanges'
 
 const date = '2026-12-09'
 const followingDate = '2026-12-10'
@@ -23,6 +23,22 @@ const afternoonBusy: AvailabilityRow = {
   end_time: '16:30',
   status: 'busy',
 }
+
+describe('agenda suggestions', () => {
+  it('starts after the latest finish even when stops overlap', () => {
+    expect(nextStopStart([
+      { start_time: '12:00', end_time: '16:30' },
+      { start_time: '14:00', end_time: '15:00' },
+    ])).toBe('16:30')
+  })
+
+  it('allows an hour for an open-ended stop and stays on the same day', () => {
+    expect(nextStopStart([{ start_time: '15:15', end_time: null }])).toBe('16:15')
+    expect(nextStopStart([{ start_time: '23:00', end_time: '24:00' }])).toBeNull()
+    expect(nextStopStart([{ start_time: '23:45', end_time: null }])).toBeNull()
+    expect(nextStopStart([])).toBeNull()
+  })
+})
 
 describe('availability counts', () => {
   it('excludes an overlapping busy window and includes an explicitly free evening', () => {
