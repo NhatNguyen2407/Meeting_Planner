@@ -18,6 +18,12 @@ npm run build
 npx vitest run
 ```
 
+## Android
+
+The Kotlin and Jetpack Compose project lives in [android/](android/README.md). It connects to the same Supabase backend as the web app.
+
+Open `/android-preview.html` to explore the Android design with sample data. Vite includes this page in the normal web build.
+
 ## Connect Supabase
 
 1. Create a Supabase project and open its **SQL Editor**. Run the full contents of [supabase/schema.sql](supabase/schema.sql) once in the new project. Keep the project's Data API enabled. [Supabase dashboard](https://supabase.com/dashboard/)

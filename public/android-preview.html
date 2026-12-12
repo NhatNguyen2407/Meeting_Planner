@@ -1,0 +1,344 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Hangout Planner Android preview</title>
+  <style>
+    :root { color-scheme: light dark; color: light-dark(#29252b,#f1e9ee); background: light-dark(#f1ece6,#181518); }
+    body { margin: 0 auto; max-width: 540px; padding: 12px 8px 20px; font: 400 14px/1.4 system-ui,sans-serif; }
+    .demo-heading { text-align: center; margin: 4px 0 0; color: light-dark(#625b64,#c5b9c4); }
+  </style>
+</head>
+<body>
+  <p class="demo-heading">Android preview · Sample data</p>
+<div id="hangout-android-chat" class="viz-dotted-background">
+  <div class="hp-phone" aria-label="Hangout Planner Android preview">
+    <header class="hp-bar">
+      <button class="hp-icon" id="hp-back" aria-label="Back to my groups" type="button"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M19,12H5 M11,6L5,12L11,18" stroke-width="1.7"/></svg></button>
+      <div class="hp-bar-title">Weekend crew</div>
+      <button class="hp-icon" id="hp-share" aria-label="Share invite" type="button"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5,10.7L15.5,6.7 M8.5,13.3L15.5,17.3 M8.7,12A2.7,2.7 0 1,1 3.3,12A2.7,2.7 0 1,1 8.7,12Z M20.7,5.5A2.7,2.7 0 1,1 15.3,5.5A2.7,2.7 0 1,1 20.7,5.5Z M20.7,18.5A2.7,2.7 0 1,1 15.3,18.5A2.7,2.7 0 1,1 20.7,18.5Z" stroke-width="1.7"/></svg></button>
+      <button class="hp-icon" id="hp-settings" aria-label="Preview appearance" type="button"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M12,5V5.1 M12,12V12.1 M12,19V19.1" stroke-width="2.75"/></svg></button>
+    </header>
+    <main class="hp-content">
+      <section data-screen="home" hidden>
+        <h2>My groups</h2>
+        <button class="hp-group-card" id="hp-open-group" type="button"><span class="hp-group-icon"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M15,8A3.5,3.5 0 1,1 8,8A3.5,3.5 0 1,1 15,8Z M3.5,20V18.6C3.5,15.7 6.1,14 10,14H13C16.9,14 19.5,15.7 19.5,18.6V20 M17.2,5C19,5.2 20.3,6.6 20.3,8.4C20.3,9.9 19.3,11.2 17.9,11.7 M21.9,18.6C21.9,16.7 21.1,15.4 19.8,14.6" stroke-width="1.7"/></svg></span>Weekend crew</button>
+      </section>
+      <section data-screen="calendar">
+        <h2>My calendar</h2>
+        <div class="hp-month"><span>December 2026</span></div>
+        <div class="hp-calendar" id="hp-calendar" aria-label="December 2026 availability"></div>
+        <div class="hp-legend" aria-label="Availability statuses">
+          <span><i class="hp-mark hp-free"></i>Free</span>
+          <span><i class="hp-mark hp-busy"></i>Busy</span>
+          <span><i class="hp-mark hp-unsure"></i>Unsure</span>
+        </div>
+        <div class="hp-summary" aria-live="polite">
+          <h3 id="hp-day">Sat, 12 Dec 2026</h3>
+          <div class="hp-meta"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M21,12A9,9 0 1,1 3,12A9,9 0 1,1 21,12Z M12,7V12L15,14" stroke-width="1.7"/></svg><span id="hp-availability">Free · 17:00–21:00</span></div>
+          <button class="hp-action" id="hp-edit" type="button"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M4,20L5.3,15L15.8,4.5Q17.1,3.2 18.4,4.5L19.5,5.6Q20.8,6.9 19.5,8.2L9,18.7Z M14.5,5.8L18.2,9.5" stroke-width="1.7"/></svg>Edit availability</button>
+        </div>
+      </section>
+      <section data-screen="group" hidden>
+        <h2>Group availability</h2>
+        <div class="hp-month"><span>December 2026</span></div>
+        <div class="hp-calendar hp-heat" id="hp-group-calendar" aria-label="December 2026 group availability"></div>
+        <div class="hp-summary" aria-live="polite">
+          <h3 id="hp-best-date">Sat, 12 Dec 2026</h3>
+          <div class="hp-meta"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M15,8A3.5,3.5 0 1,1 8,8A3.5,3.5 0 1,1 15,8Z M3.5,20V18.6C3.5,15.7 6.1,14 10,14H13C16.9,14 19.5,15.7 19.5,18.6V20 M17.2,5C19,5.2 20.3,6.6 20.3,8.4C20.3,9.9 19.3,11.2 17.9,11.7 M21.9,18.6C21.9,16.7 21.1,15.4 19.8,14.6" stroke-width="1.7"/></svg><span id="hp-best-count">5 of 6 free · 17:00–21:00</span></div>
+          <button class="hp-action" id="hp-plan" type="button"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M6,5H18Q20,5 20,7V19Q20,21 18,21H6Q4,21 4,19V7Q4,5 6,5Z M8,3V7 M16,3V7 M4,10H20 M8.5,15.5L11,18L15.5,13.5" stroke-width="1.7"/></svg>Plan a hangout</button>
+        </div>
+      </section>
+      <section data-screen="events" hidden>
+        <h2>Upcoming events</h2>
+        <article class="hp-event">
+          <h3 id="hp-event-title">Weekend coffee</h3>
+          <div class="hp-details">
+            <div class="hp-meta"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M6,5H18Q20,5 20,7V19Q20,21 18,21H6Q4,21 4,19V7Q4,5 6,5Z M8,3V7 M16,3V7 M4,10H20 M8,14H9 M12,14H13 M16,14H17 M8,17H9 M12,17H13" stroke-width="1.7"/></svg><span id="hp-event-date">Sat, 12 Dec 2026</span></div>
+            <div class="hp-meta"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M21,12A9,9 0 1,1 3,12A9,9 0 1,1 21,12Z M12,7V12L15,14" stroke-width="1.7"/></svg><span id="hp-event-time">18:00–20:00</span></div>
+            <div class="hp-meta"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M19,10C19,15.2 12,21 12,21S5,15.2 5,10A7,7 0 1,1 19,10Z M14.5,10A2.5,2.5 0 1,1 9.5,10A2.5,2.5 0 1,1 14.5,10Z" stroke-width="1.7"/></svg>District 1</div>
+          </div>
+          <div class="hp-responses">
+            <h3>RSVPs</h3>
+            <div class="hp-choices" aria-label="Your RSVP">
+              <button class="hp-chip" data-rsvp="going" aria-pressed="false" type="button"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M5,12.5L9.5,17L19,7.5" stroke-width="1.7"/></svg><span>Going (3)</span></button>
+              <button class="hp-chip" data-rsvp="maybe" aria-pressed="false" type="button"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M21,12A9,9 0 1,1 3,12A9,9 0 1,1 21,12Z M9.4,9.3C9.6,7.9 10.7,7.1 12,7.1C13.7,7.1 14.8,8.2 14.8,9.6C14.8,11.3 12,11.7 12,13.5 M12,16.7V16.8" stroke-width="1.7"/></svg><span>Maybe (1)</span></button>
+              <button class="hp-chip" data-rsvp="cant" aria-pressed="false" type="button"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M6,6L18,18 M18,6L6,18" stroke-width="1.7"/></svg><span>Can’t (0)</span></button>
+            </div>
+            <div class="hp-meta" id="hp-rsvp-note" aria-live="polite">Going · An, Bình, Minh</div>
+          </div>
+        </article>
+      </section>
+    </main>
+    <nav class="hp-tabs" aria-label="Group tabs">
+      <button type="button" data-tab="calendar" aria-pressed="true"><span><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M6,5H18Q20,5 20,7V19Q20,21 18,21H6Q4,21 4,19V7Q4,5 6,5Z M8,3V7 M16,3V7 M4,10H20 M8,14H9 M12,14H13 M16,14H17 M8,17H9 M12,17H13" stroke-width="1.7"/></svg></span>My calendar</button>
+      <button type="button" data-tab="group" aria-pressed="false"><span><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M15,8A3.5,3.5 0 1,1 8,8A3.5,3.5 0 1,1 15,8Z M3.5,20V18.6C3.5,15.7 6.1,14 10,14H13C16.9,14 19.5,15.7 19.5,18.6V20 M17.2,5C19,5.2 20.3,6.6 20.3,8.4C20.3,9.9 19.3,11.2 17.9,11.7 M21.9,18.6C21.9,16.7 21.1,15.4 19.8,14.6" stroke-width="1.7"/></svg></span>Group</button>
+      <button type="button" data-tab="events" aria-pressed="false"><span><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M6,5H18Q20,5 20,7V19Q20,21 18,21H6Q4,21 4,19V7Q4,5 6,5Z M8,3V7 M16,3V7 M4,10H20 M8.5,15.5L11,18L15.5,13.5" stroke-width="1.7"/></svg></span>Events</button>
+    </nav>
+    <dialog class="hp-dialog" id="hp-availability-sheet" aria-label="Edit availability">
+      <form method="dialog" class="hp-form">
+        <h3 id="hp-sheet-date">Sat, 12 Dec 2026</h3>
+        <fieldset><legend>Status</legend>
+          <div class="hp-choices">
+            <label class="hp-chip"><input type="radio" name="availability" value="Free"><i class="hp-mark hp-free"></i>Free</label>
+            <label class="hp-chip"><input type="radio" name="availability" value="Busy"><i class="hp-mark hp-busy"></i>Busy</label>
+            <label class="hp-chip"><input type="radio" name="availability" value="Unsure"><i class="hp-mark hp-unsure"></i>Unsure</label>
+          </div>
+        </fieldset>
+        <label class="hp-field">Time
+          <select id="hp-time">
+            <option value="All day">All day</option><option value="06:00–12:00">Morning · 06:00–12:00</option>
+            <option value="12:00–17:00">Afternoon · 12:00–17:00</option><option value="17:00–21:00">Evening · 17:00–21:00</option>
+            <option value="21:00–24:00">Night · 21:00–24:00</option>
+          </select>
+        </label>
+        <div class="hp-footer"><button class="hp-action" value="cancel">Cancel</button><button class="hp-primary" value="save"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M5,12.5L9.5,17L19,7.5" stroke-width="1.7"/></svg>Save</button></div>
+      </form>
+    </dialog>
+    <dialog class="hp-dialog" id="hp-plan-sheet" aria-label="Plan a hangout">
+      <form method="dialog" class="hp-form">
+        <h3>Plan a hangout</h3>
+        <p class="hp-meta" id="hp-plan-date"></p>
+        <label class="hp-field">Title<input type="text" id="hp-plan-title" maxlength="60" value="Weekend hangout"></label>
+        <div class="hp-footer"><button class="hp-action" value="cancel">Cancel</button><button class="hp-primary" value="save"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M5,12.5L9.5,17L19,7.5" stroke-width="1.7"/></svg>Save</button></div>
+      </form>
+    </dialog>
+    <dialog class="hp-dialog" id="hp-share-sheet" aria-label="Share invite">
+      <form method="dialog" class="hp-form">
+        <h3>Share invite</h3>
+        <p>Weekend crew</p>
+        <p class="hp-meta">Sample invite · hangout-planner-sand.vercel.app/g/…</p>
+        <div class="hp-footer"><button class="hp-primary">Done</button></div>
+      </form>
+    </dialog>
+    <dialog class="hp-dialog" id="hp-appearance" aria-label="Appearance">
+      <form method="dialog" class="hp-form">
+        <h3>Appearance</h3>
+        <div class="hp-choices">
+          <button class="hp-chip" value="system">System</button><button class="hp-chip" value="light">Light</button><button class="hp-chip" value="dark">Dark</button>
+        </div>
+      </form>
+    </dialog>
+  </div>
+</div>
+<style>
+  #hangout-android-chat { width: 100%; display: flex; justify-content: center; padding: 12px 0; }
+  #hangout-android-chat .hp-phone {
+    color-scheme: light dark;
+    --paper: light-dark(#faf8f4,#1e1a1e);
+    --ink: light-dark(#29252b,#f1e9ee);
+    --muted: light-dark(#625b64,#c5b9c4);
+    --tile: light-dark(#f5f1eb,#242024);
+    --bar: light-dark(#f1ece6,#292429);
+    --line: light-dark(#d9d0d4,#675d68);
+    --accent: light-dark(#604b70,#d8c1e2);
+    --active: light-dark(#ece3ef,#44364c);
+    --on-accent: light-dark(#fff,#34273f);
+    --free: light-dark(#386451,#abd0bb);
+    --busy: light-dark(#914757,#e6abb7);
+    --unsure: light-dark(#7b5428,#dfc08d);
+    max-width: 404px; width: 100%; min-width: 0; min-height: 618px;
+    display: flex; flex-direction: column; background: var(--paper); color: var(--ink);
+    border: 1px solid var(--line); border-radius: 25px; overflow: hidden;
+    font: 400 14px/1.45 Roboto, system-ui, sans-serif;
+  }
+  #hangout-android-chat .hp-phone[data-appearance="light"] { color-scheme: light; }
+  #hangout-android-chat .hp-phone[data-appearance="dark"] { color-scheme: dark; }
+  #hangout-android-chat * { box-sizing: border-box; }
+  #hangout-android-chat [hidden] { display: none !important; }
+  #hangout-android-chat button { font: inherit; color: inherit; border: 0; background: transparent; padding: 0; }
+  #hangout-android-chat button:hover { background-color: color-mix(in srgb, var(--accent) 9%, transparent); }
+  #hangout-android-chat button:focus-visible, #hangout-android-chat input:focus-visible, #hangout-android-chat select:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  #hangout-android-chat .hp-bar { min-height: 58px; display: flex; align-items: center; padding: 3px 6px; gap: 2px; }
+  #hangout-android-chat .hp-bar-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 18px; font-weight: 500; }
+  #hangout-android-chat .hp-icon { min-width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; }
+  #hangout-android-chat svg { width: 18px; height: 18px; flex-shrink: 0; }
+  #hangout-android-chat .hp-bar svg, #hangout-android-chat .hp-tabs svg { width: 22px; height: 22px; }
+  #hangout-android-chat .hp-content { flex: 1; padding: 8px 16px 16px; min-width: 0; }
+  #hangout-android-chat h2, #hangout-android-chat h3, #hangout-android-chat p { margin: 0; color: inherit; }
+  #hangout-android-chat h2 { font-size: 25px; line-height: 1.2; font-weight: 500; margin-bottom: 16px; }
+  #hangout-android-chat h3 { font-size: 16px; font-weight: 500; line-height: 1.3; }
+  #hangout-android-chat .hp-month { text-align: center; font-weight: 500; padding-bottom: 5px; }
+  #hangout-android-chat .hp-calendar { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); text-align: center; row-gap: 1px; }
+  #hangout-android-chat .hp-weekday { color: var(--muted); font-size: 11px; padding-block: 6px; }
+  #hangout-android-chat .hp-date { min-height: 44px; display: grid; justify-items: center; align-content: center; gap: 2px; border-radius: 16px; font-variant-numeric: tabular-nums; }
+  #hangout-android-chat .hp-date[aria-pressed="true"] { background: var(--active); color: var(--accent); font-weight: 500; }
+  #hangout-android-chat .hp-mark { background-color: currentColor; display: inline-block; width: 6px; height: 6px; flex: 0 0 6px; }
+  #hangout-android-chat .hp-free { color: var(--free); border-radius: 50%; }
+  #hangout-android-chat .hp-busy { color: var(--busy); border-radius: 1px; }
+  #hangout-android-chat .hp-unsure { color: var(--unsure); transform: rotate(45deg); }
+  #hangout-android-chat .hp-legend { display: flex; justify-content: center; flex-wrap: wrap; margin: 7px 0 14px; gap: 5px 14px; font-size: 12px; color: var(--muted); }
+  #hangout-android-chat .hp-legend span, #hangout-android-chat .hp-meta { display: flex; align-items: center; gap: 7px; }
+  #hangout-android-chat .hp-meta { color: var(--muted); overflow-wrap: anywhere; }
+  #hangout-android-chat .hp-summary, #hangout-android-chat .hp-event { padding: 13px 14px; background: var(--tile); border-radius: 17px; display: grid; gap: 6px; }
+  #hangout-android-chat .hp-action, #hangout-android-chat .hp-primary, #hangout-android-chat .hp-chip {
+    min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 0 12px; border-radius: 22px; font-weight: 500;
+  }
+  #hangout-android-chat .hp-action { color: var(--accent); justify-self: start; margin-left: -7px; }
+  #hangout-android-chat .hp-primary { color: var(--on-accent); background: var(--accent); }
+  #hangout-android-chat .hp-primary:hover { background: color-mix(in srgb, var(--accent) 90%, var(--ink)); }
+  #hangout-android-chat .hp-tabs { display: grid; grid-template-columns: repeat(3,1fr); background: var(--bar); padding: 7px 6px 8px; }
+  #hangout-android-chat .hp-tabs button { min-height: 55px; display: grid; justify-items: center; align-content: center; border-radius: 12px; gap: 3px; font-size: 12px; }
+  #hangout-android-chat .hp-tabs button > span { display: grid; place-items: center; min-width: 52px; height: 30px; border-radius: 18px; }
+  #hangout-android-chat .hp-tabs button[aria-pressed="true"] { color: var(--accent); font-weight: 500; }
+  #hangout-android-chat .hp-tabs button[aria-pressed="true"] > span { background: var(--active); }
+  #hangout-android-chat .hp-heat { gap: 2px; margin-bottom: 12px; }
+  #hangout-android-chat .hp-heat .hp-date { background: var(--tile); border-radius: 9px; font-size: 12px; }
+  #hangout-android-chat .hp-heat .hp-date[data-free="3"], #hangout-android-chat .hp-heat .hp-date[data-free="4"], #hangout-android-chat .hp-heat .hp-date[data-free="5"] { background: color-mix(in srgb, var(--free) 18%, var(--paper)); }
+  #hangout-android-chat .hp-heat .hp-date[aria-pressed="true"] { box-shadow: inset 0 0 0 1.5px var(--accent); color: var(--ink); }
+  #hangout-android-chat .hp-heat small { color: var(--muted); font-size: 11px; }
+  #hangout-android-chat .hp-event { gap: 11px; }
+  #hangout-android-chat .hp-details { display: flex; flex-wrap: wrap; gap: 7px 14px; }
+  #hangout-android-chat .hp-responses { border-top: 1px solid var(--line); padding-top: 10px; display: grid; gap: 8px; }
+  #hangout-android-chat .hp-choices { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  #hangout-android-chat .hp-chip { border: 1px solid var(--line); border-radius: 12px; font-size: 12px; }
+  #hangout-android-chat .hp-chip[aria-pressed="true"], #hangout-android-chat .hp-chip:has(input:checked) { background: var(--active); border-color: var(--accent); color: var(--accent); }
+  #hangout-android-chat .hp-chip svg { width: 15px; height: 15px; }
+  #hangout-android-chat .hp-group-card { display: flex; gap: 10px; align-items: center; width: 100%; padding: 10px; border-radius: 15px; background: var(--tile); text-align: left; }
+  #hangout-android-chat .hp-group-icon { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 12px; background: var(--active); color: var(--accent); }
+  #hangout-android-chat .hp-dialog { width: min(94%, 372px); background: var(--paper); color: var(--ink); border: 1px solid var(--line); border-radius: 22px; padding: 0; }
+  #hangout-android-chat .hp-dialog::backdrop { background: color-mix(in srgb, #17121a 56%, transparent); }
+  #hangout-android-chat .hp-form { display: grid; gap: 12px; padding: 17px; }
+  #hangout-android-chat .hp-form fieldset { border: 0; margin: 0; padding: 0; }
+  #hangout-android-chat .hp-form legend { margin-bottom: 5px; font-weight: 500; }
+  #hangout-android-chat .hp-form .hp-chip input { margin: 0; accent-color: var(--accent); }
+  #hangout-android-chat .hp-field { display: grid; gap: 5px; font-weight: 500; }
+  #hangout-android-chat .hp-field input, #hangout-android-chat .hp-field select { min-height: 44px; min-width: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--tile); color: var(--ink); padding: 8px; font: inherit; }
+  #hangout-android-chat .hp-footer { display: flex; justify-content: end; gap: 6px; }
+  @media (max-width: 360px) {
+    #hangout-android-chat .hp-content { padding-inline: 11px; }
+    #hangout-android-chat .hp-phone { border-radius: 17px; }
+  }
+</style>
+<script>
+(() => {
+  const root = document.getElementById('hangout-android-chat');
+  const get = id => root.querySelector('#hp-' + id);
+  const phone = root.querySelector('.hp-phone');
+  const tabs = [...root.querySelectorAll('[data-tab]')];
+  let day = 12;
+  let groupDay = 12;
+  const availability = {8:['Free','17:00–21:00'],10:['Busy','All day'],12:['Free','17:00–21:00'],15:['Unsure','All day'],18:['Free','17:00–21:00']};
+  const counts = {8:2,10:1,12:5,13:4,15:2,18:3,19:4,20:3,22:1,26:2,27:3};
+  const statuses = {Free:'free',Busy:'busy',Unsure:'unsure'};
+  const dateText = number => new Intl.DateTimeFormat('en-GB',{weekday:'short',day:'numeric',month:'short',year:'numeric'}).format(new Date(2026,11,number));
+  const row = get('availability-sheet');
+  const planner = get('plan-sheet');
+  let rsvp = '';
+  let startingCounts = [3,1,0];
+
+  function show(screen) {
+    root.querySelectorAll('[data-screen]').forEach(panel => panel.hidden = panel.dataset.screen !== screen);
+    tabs.forEach(button => button.setAttribute('aria-pressed', button.dataset.tab === screen));
+    root.querySelector('.hp-tabs').hidden = screen === 'home';
+    get('back').hidden = screen === 'home';
+    get('share').hidden = screen === 'home';
+    root.querySelector('.hp-bar-title').textContent = screen === 'home' ? 'Hangout Planner' : 'Weekend crew';
+  }
+
+  function selectDate(number, group) {
+    if (group) {
+      groupDay = number;
+      get('best-date').textContent = dateText(number);
+      get('best-count').textContent = (counts[number] || 0) + ' of 6 free · 17:00–21:00';
+    } else {
+      day = number;
+      get('day').textContent = dateText(number);
+      get('availability').textContent = availability[number]?.join(' · ') || 'Unmarked';
+    }
+    const cells = (group ? get('group-calendar') : get('calendar')).querySelectorAll('[data-day]');
+    cells.forEach(cell => cell.setAttribute('aria-pressed', Number(cell.dataset.day) === number));
+  }
+
+  for (const [grid, group] of [[get('calendar'),false],[get('group-calendar'),true]]) {
+    for (const weekday of ['Mon','Tue','Wed','Thu','Fri','Sat','Sun']) {
+      const label = document.createElement('span');
+      label.className = 'hp-weekday';
+      label.textContent = weekday;
+      grid.append(label);
+    }
+    grid.append(document.createElement('span'));
+    for (let number = 1; number <= 31; number++) {
+      const cell = document.createElement('button');
+      cell.type = 'button';
+      cell.className = 'hp-date';
+      cell.dataset.day = String(number);
+      cell.setAttribute('aria-pressed', number === 12);
+      const detail = document.createElement(group ? 'small' : 'i');
+      if (group) {
+        const count = counts[number] || 0;
+        cell.dataset.free = String(count);
+        detail.textContent = count + '/6';
+        cell.setAttribute('aria-label', dateText(number) + ', ' + count + ' of 6 free');
+      } else {
+        detail.className = 'hp-mark hp-' + (statuses[availability[number]?.[0]] || 'unmarked');
+        detail.hidden = !availability[number];
+        cell.setAttribute('aria-label', dateText(number) + ', ' + (availability[number]?.[0] || 'Unmarked'));
+      }
+      cell.append(String(number),detail);
+      cell.addEventListener('click', () => selectDate(number, group));
+      grid.append(cell);
+    }
+  }
+
+  tabs.forEach(button => button.addEventListener('click', () => show(button.dataset.tab)));
+  get('back').addEventListener('click', () => show('home'));
+  get('open-group').addEventListener('click', () => show('calendar'));
+  get('share').addEventListener('click', () => get('share-sheet').showModal());
+  get('settings').addEventListener('click', () => get('appearance').showModal());
+  get('appearance').addEventListener('close', () => {
+    const choice = get('appearance').returnValue;
+    if (['light','dark','system'].includes(choice)) phone.dataset.appearance = choice;
+  });
+  get('edit').addEventListener('click', () => {
+    get('sheet-date').textContent = dateText(day);
+    const current = availability[day] || ['Free','All day'];
+    row.querySelector('input[value="' + current[0] + '"]').checked = true;
+    get('time').value = current[1];
+    row.returnValue = '';
+    row.showModal();
+  });
+  row.addEventListener('close', () => {
+    if (row.returnValue !== 'save') return;
+    const status = row.querySelector('input:checked').value;
+    availability[day] = [status,get('time').value];
+    const cell = get('calendar').querySelector('[data-day="' + day + '"]');
+    cell.querySelector('i').className = 'hp-mark hp-' + statuses[status];
+    cell.querySelector('i').hidden = false;
+    cell.setAttribute('aria-label', dateText(day) + ', ' + status);
+    selectDate(day, false);
+  });
+  get('plan').addEventListener('click', () => {
+    get('plan-date').textContent = dateText(groupDay) + ' · 17:00–21:00';
+    get('plan-title').value = 'Weekend hangout';
+    planner.returnValue = '';
+    planner.showModal();
+  });
+  const rsvpButtons = [...root.querySelectorAll('[data-rsvp]')];
+  function renderRsvp() {
+    rsvpButtons.forEach((button,index) => {
+      const selected = button.dataset.rsvp === rsvp;
+      button.setAttribute('aria-pressed', selected);
+      button.querySelector('span').textContent = ['Going','Maybe','Can’t'][index] + ' (' + (startingCounts[index] + Number(selected)) + ')';
+    });
+    get('rsvp-note').textContent = rsvp ? 'Your RSVP · ' + {going:'Going',maybe:'Maybe',cant:'Can’t'}[rsvp]
+      : (startingCounts[0] ? 'Going · An, Bình, Minh' : '');
+  }
+  planner.addEventListener('close', () => {
+    if (planner.returnValue !== 'save') return;
+    get('event-title').textContent = get('plan-title').value.trim() || 'Weekend hangout';
+    get('event-date').textContent = dateText(groupDay);
+    get('event-time').textContent = '17:00–21:00';
+    rsvp = '';
+    startingCounts = [0,0,0];
+    renderRsvp();
+    show('events');
+  });
+  rsvpButtons.forEach(button => button.addEventListener('click', () => { rsvp = button.dataset.rsvp; renderRsvp(); }));
+})();
+</script>
+
+</body>
+</html>
