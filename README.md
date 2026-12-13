@@ -58,6 +58,8 @@ Open `/android-preview.html` to explore the Android design or `/android-preview.
 
 **Existing installations with global profiles and archived groups** should run only the second transaction, starting with `begin;` immediately before `create table hangout_private.planner_members` through its closing `commit;` in [schema.sql](supabase/schema.sql), once. Check that `select to_regprocedure('public.group_tools(text,jsonb)');` returns null before applying it. A non-null result means the tools are already installed. Keep `hangout_private` outside the Data API's exposed schemas. The new group features use member-scoped RPCs through the same storage adapter. The SQL keeps existing groups, profiles and events.
 
+**Feedback upgrade** for existing installations with profiles and group tools. Run `select to_regprocedure('public.submit_feedback(uuid,text,text)');`. If it returns null, run only the third transaction in `supabase/schema.sql`, beginning with the `begin;` immediately before `create table hangout_private.feedback` through the final `commit;`. Keep the private schema out of the Data API.
+
 **New installations** use the full file instead.
 
 1. Create a Supabase project and open its **SQL Editor**. Run the full contents of [supabase/schema.sql](supabase/schema.sql) once in the new project. Keep the project's Data API enabled. [Supabase dashboard](https://supabase.com/dashboard/)
@@ -78,17 +80,45 @@ The random group ID in the invite link grants access to view and join that group
 
 Availability and event times are stored as entered. If your group spans time zones, agree on one time zone before choosing dates and times.
 
-### Pilot access and future subscriptions
+### Web subscription preview
+
+Open **Plus** in the header. The two customer plans are Free and Plus. Free costs nothing. The app suggests a market using the device time zone with a locale fallback. Check the billing region before trying checkout. Changing the interface language does not set the price.
+
+| Plus per person | Month | Year | Simulated checkout |
+| --- | ---: | ---: | --- |
+| Vietnam | 20,000 VND | 200,000 VND | MoMo |
+| Outside Vietnam | 2 USD | 20 USD | PayPal |
+
+Choose a period, review the total and simulate payment with a profile. Reopen **Plus → Cancel subscription → Confirm cancellation** to turn off simulated renewal. Choose **Resume renewal** before the end date to undo it. The preview returns to Free on the displayed date. It uses calendar months or years, shortening dates for February when needed.
+
+The preview is stored per browser and profile. It sends no payment information to a provider and grants no database privileges. A real launch needs a trusted backend to verify the billing market, control prices, and process signed provider events for payments, renewals, cancellation and refunds. Keep billing credentials out of the frontend.
+
+### Private feedback
+
+Select the speech bubble in the header with a profile open. In local mode **Save draft** keeps a single unsent draft per profile on that browser. With Supabase, **Send feedback** submits up to five messages per profile per hour. Each message can contain up to 1,500 characters. Retrying an unchanged submission uses the same ID.
+
+As the project owner, open the Supabase SQL Editor and run this query to read recent submissions.
+
+```sql
+select f.created_at, f.category, f.message, p.username
+from hangout_private.feedback f
+join public.profiles p on p.id = f.profile_id
+order by f.created_at desc
+limit 100;
+```
+
+The app has no inbox read access. Feedback stays private to database administrators and is removed when its profile is deleted. Avoid including recovery codes, invite links or payment details.
+
+### Pilot access
 
 The pilot is open by default. All features are free and no payments are collected. The database calculates access and enforces write limits. Only a database administrator can manage the private policy and expiring passes. No frontend flag grants a pass.
 
 | Access | Available when the pilot is off |
 | --- | --- |
 | Free | Scheduling, events, instant availability, polls, matching, places, goals, a basic recap, two accents and up to 10 memories |
-| Trip | Free features plus itinerary creation and shared expenses for one group |
 | Plus | All features for groups the sponsor belongs to, including recurring plans, all accents, advanced recap options, calendar subscription and up to 100 memories |
 
-An expired pass does not erase saved plans or bills. Keep `hangout_private.planner_policy.pilot` enabled until there is a purchase verification and refund process. A future trusted service must verify purchases before adding or expiring rows in `hangout_private.planner_passes`. Never put a service role key, billing secret or signing key in either app.
+An existing group-specific trip pass can still cover itinerary creation and shared expenses. It is an administrative exception and is never sold in the plan picker. An expired pass preserves saved plans and bills. Keep `hangout_private.planner_policy.pilot` enabled until a trusted service can verify purchases and refunds before changing `hangout_private.planner_passes`.
 
 ### Test a deployment
 

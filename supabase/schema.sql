@@ -847,3 +847,52 @@ grant execute on function hangout_private.visible_members(), hangout_private.gro
   public.group_tools(text,jsonb), public.planner_calendar(text), public.delete_profile(text) to anon;
 notify pgrst, 'reload schema';
 commit;
+
+begin;
+
+create table hangout_private.feedback (
+  profile_id uuid not null references public.profiles(id) on delete cascade,
+  id uuid not null,
+  category text not null check (category in ('praise','problem','idea','bug')),
+  message text not null check (char_length(message) between 1 and 1500 and message ~ '[^[:space:]]'),
+  created_at timestamptz not null default now(),
+  primary key (profile_id, id)
+);
+
+create index feedback_by_profile_time on hangout_private.feedback (profile_id, created_at desc);
+alter table hangout_private.feedback enable row level security;
+revoke all on hangout_private.feedback from public, anon, authenticated;
+
+create function hangout_private.submit_feedback(p_id uuid, p_category text, p_message text)
+returns boolean language plpgsql security definer set search_path = '' as $$
+declare
+  actor uuid := hangout_private.current_profile_id();
+begin
+  perform 1 from public.profiles where id = actor for update;
+  if not found then raise insufficient_privilege; end if;
+
+  if exists (select 1 from hangout_private.feedback where profile_id = actor and id = p_id) then
+    return true;
+  end if;
+  if (select count(*) from hangout_private.feedback
+      where profile_id = actor and created_at > now() - interval '1 hour') >= 5 then
+    return false;
+  end if;
+
+  insert into hangout_private.feedback (profile_id, id, category, message)
+    values (actor, p_id, p_category, btrim(p_message));
+  return true;
+end;
+$$;
+
+create function public.submit_feedback(p_id uuid, p_category text, p_message text)
+returns boolean language sql security invoker set search_path = '' as $$
+  select hangout_private.submit_feedback(p_id, p_category, p_message);
+$$;
+
+revoke all on function hangout_private.submit_feedback(uuid,text,text), public.submit_feedback(uuid,text,text)
+  from public, anon, authenticated;
+grant execute on function hangout_private.submit_feedback(uuid,text,text), public.submit_feedback(uuid,text,text) to anon;
+notify pgrst, 'reload schema';
+
+commit;

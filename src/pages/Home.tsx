@@ -139,6 +139,9 @@ function ProfilePrivacy({profile, onProfile, open}: Props & {open: boolean}) {
     <div className="tool-stack text-sm">
       <p>{storage.isLocal ? t('Dữ liệu nằm trong trình duyệt này.', 'Data stays in this browser.') :
         t('Hangout Planner lưu hồ sơ, nhóm, lịch, phản hồi và nội dung bạn đăng trên Supabase cho đến khi bạn xóa. Không bán dữ liệu hoặc dùng cho quảng cáo.', 'Hangout Planner stores your profile, groups, schedule, responses and contributions on Supabase until removed. We do not sell data or use it for ads.')}</p>
+      <p>{t('Gói Plus chỉ là bản thử trên thiết bị này. Không thu tiền.', 'The Plus preview stays on this device and never charges you.')}
+        {!storage.isLocal && ' ' + t('Khi bạn gửi góp ý, đội ngũ ứng dụng nhận nội dung, loại góp ý, thời gian và mã định danh hồ sơ. Góp ý được xóa cùng hồ sơ.',
+          'Feedback includes your message, category, time and profile ID. Only the app team can read it. Deleting your profile removes it.')}</p>
       <p>{t('Ai có liên kết nhóm đều có thể xem và tham gia. Dùng Công cụ nhóm để giới hạn lịch rảnh, hủy đồng bộ lịch hoặc chọn tham gia tổng kết.',
         'Anyone with a group link can view and join. Use Group tools to limit schedule visibility, revoke calendar feeds or opt into named recaps.')}</p>
       <p>{t('Xóa vĩnh viễn hồ sơ sẽ gỡ bạn khỏi các nhóm và xóa lịch riêng, phản hồi, phiếu bầu, ảnh và mục do bạn tạo trong Công cụ nhóm. Nhóm và cuộc hẹn chung được giữ. Bản sao đã chia sẻ bên ngoài vẫn có thể tồn tại.',

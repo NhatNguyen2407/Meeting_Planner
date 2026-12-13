@@ -1,5 +1,6 @@
 import type { AvailabilityRow } from './freeCount'
 import { calendarUrl, isLocalMode, supabaseForGroup } from './supabase'
+import { formatDate, parseDate } from './timeRanges'
 
 export interface Group {
   id: string
@@ -11,6 +12,19 @@ export interface Group {
 export interface Profile {
   id: string
   username: string
+}
+
+export type PlanPreview = {
+  region: 'VN' | 'INTL'
+  period: 'monthly' | 'yearly'
+  start: string
+  endsOn?: string
+}
+
+export type Feedback = {
+  id: string
+  category: 'praise' | 'problem' | 'idea' | 'bug'
+  message: string
 }
 
 export interface Member {
@@ -129,6 +143,8 @@ const profileKeyPattern = /^[a-f0-9]{64}$/
 const usernamePattern = /^[a-z0-9_.]{3,24}$/
 const localProfilesKey = 'hangout-planner:profiles'
 const currentProfileKey = `hangout-planner:profile:${isLocalMode ? 'local' : 'supabase'}`
+const planKey = (id: string) => `${currentProfileKey}:${id}:preview`
+const draftKey = (id: string) => `${currentProfileKey}:${id}:feedback`
 const groupPrefix = 'hangout-planner:group:'
 const missingGroup = 'Không tìm thấy nhóm.'
 const missingMember = 'Không tìm thấy thành viên.'
@@ -411,6 +427,56 @@ export const storage = {
   isLocal: isLocalMode,
   forgetProfile,
 
+  readPlan(id: string): PlanPreview | null {
+    try {
+      const plan: PlanPreview | null = JSON.parse(localStorage.getItem(planKey(id)) ?? 'null')
+      if (plan && ['VN', 'INTL'].includes(plan.region) && ['monthly', 'yearly'].includes(plan.period)
+        && Number.isFinite(+parseDate(plan.start)) && (plan.endsOn === undefined ||
+          (Number.isFinite(+parseDate(plan.endsOn)) && plan.endsOn > formatDate(new Date())))) return plan
+    } catch {}
+    return null
+  },
+
+  savePlan(id: string, plan: PlanPreview) {
+    if (requireProfile().id !== id) throw new InvalidProfileCodeError()
+    localStorage.setItem(planKey(id), JSON.stringify(plan))
+  },
+
+  watchPlan(id: string, refresh: () => void) {
+    const sync = (event: StorageEvent) => { if (event.key === planKey(id)) refresh() }
+    window.addEventListener('storage', sync)
+    window.addEventListener('focus', refresh)
+    return () => {
+      window.removeEventListener('storage', sync)
+      window.removeEventListener('focus', refresh)
+    }
+  },
+
+  feedbackDraft(id: string): Feedback | null {
+    if (!isLocalMode) return null
+    try {
+      const draft: Feedback | null = JSON.parse(localStorage.getItem(draftKey(id)) ?? 'null')
+      if (draft && ['praise', 'problem', 'idea', 'bug'].includes(draft.category)
+        && typeof draft.message === 'string' && uuidPattern.test(draft.id)) return draft
+    } catch {}
+    return null
+  },
+
+  async sendFeedback(id: string, draft: Feedback) {
+    const profile = requireProfile()
+    if (profile.id !== id) throw new InvalidProfileCodeError()
+    const message = draft.message.trim()
+    if (!message || message.length > 1500) throw new Error('Invalid feedback')
+    if (isLocalMode) {
+      localStorage.setItem(draftKey(id), JSON.stringify({ ...draft, message }))
+      return 'draft'
+    }
+    const client = await supabaseForGroup(undefined, profile)
+    const result = await client.rpc('submit_feedback', {p_id: draft.id, p_category: draft.category, p_message: message})
+    if (result.error || result.data === null) throw new Error('Feedback failed')
+    return result.data ? 'sent' : 'limited'
+  },
+
   async deleteProfile(username: string) {
     const profile = requireProfile()
     if (username !== profile.username) throw new InvalidProfileCodeError()
@@ -425,6 +491,10 @@ export const storage = {
       const result = await client.rpc('delete_profile', { p_username: username })
       if (!checkResult(result, missingMember)) throw new Error(missingMember)
     }
+    try {
+      localStorage.removeItem(planKey(profile.id))
+      localStorage.removeItem(draftKey(profile.id))
+    } catch {}
     forgetProfile()
   },
 

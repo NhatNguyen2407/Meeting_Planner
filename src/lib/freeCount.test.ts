@@ -8,7 +8,8 @@ import {
   suggestSlots,
   type AvailabilityRow,
 } from './freeCount'
-import { ALL_DAY, nextStopStart, formatTime, parseDate, parseTime, recurrence } from './timeRanges'
+import { ALL_DAY, nextRenewal, nextStopStart, formatTime, parseDate, parseTime, recurrence } from './timeRanges'
+import { plusOffer, suggestedRegion } from '../components/WhoAreYou'
 import { milestones, minorAmount, settle, yearReview } from '../components/Events'
 import { storage, type BoardItem, type GroupData } from './storage'
 
@@ -50,6 +51,45 @@ it('clears a forgotten profile across tabs and never copies another profile’s 
     stop()
     vi.unstubAllGlobals()
   }
+})
+
+describe('Plus preview', () => {
+  it('prices each region per person and charges ten months for a year', () => {
+    expect(plusOffer('VN', 'monthly')).toEqual({ price: '20.000 ₫', method: 'MoMo' })
+    expect(plusOffer('VN', 'yearly')).toEqual({ price: '200.000 ₫', method: 'MoMo' })
+    expect(plusOffer('INTL', 'monthly')).toEqual({ price: '$2', method: 'PayPal' })
+    expect(plusOffer('INTL', 'yearly')).toEqual({ price: '$20', method: 'PayPal' })
+  })
+  it('handles both Vietnamese time zone names independently of the app language', () => {
+    expect(suggestedRegion('Asia/Saigon', 'en-US')).toBe('VN')
+    expect(suggestedRegion('Asia/Ho_Chi_Minh', 'en-US')).toBe('VN')
+    expect(suggestedRegion('Europe/Paris', 'vi-VN')).toBe('INTL')
+    expect(suggestedRegion('UTC', 'vi-VN')).toBe('VN')
+  })
+  it('clamps short months, then returns to the original renewal day', () => {
+    const due = (date: string) => nextRenewal('2027-01-31', 'monthly', parseDate(date))
+    expect(due('2027-01-31')).toBe('2027-02-28')
+    expect(due('2027-02-28')).toBe('2027-03-31')
+    expect(due('2028-02-27')).toBe('2028-02-29')
+    expect(nextRenewal('2028-02-29', 'yearly', parseDate('2028-02-29'))).toBe('2029-02-28')
+    expect(nextRenewal('2028-02-29', 'yearly', parseDate('2031-02-28'))).toBe('2032-02-29')
+  })
+  it('expires a cancelled plan on its cutoff and ignores invalid data', () => {
+    let data = JSON.stringify({region:'VN',period:'monthly',start:'2026-01-31',endsOn:'2026-02-28'})
+    vi.stubGlobal('localStorage', { getItem: () => data })
+    vi.useFakeTimers()
+    try {
+      vi.setSystemTime(parseDate('2026-02-27'))
+      expect(storage.readPlan('test')?.region).toBe('VN')
+      vi.setSystemTime(parseDate('2026-02-28'))
+      expect(storage.readPlan('test')).toBeNull()
+      data = 'broken'
+      expect(storage.readPlan('test')).toBeNull()
+    } finally {
+      vi.useRealTimers()
+      vi.unstubAllGlobals()
+    }
+  })
 })
 
 describe('agenda suggestions', () => {

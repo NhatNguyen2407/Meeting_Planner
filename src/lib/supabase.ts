@@ -23,6 +23,7 @@ type Database = {
       register_profile: { Args: { p_profile_id: string; p_username: string }; Returns: Profile }
       recover_profile: { Args: Record<never, never>; Returns: Profile | null }
       delete_profile: { Args: { p_username: string }; Returns: boolean }
+      submit_feedback: { Args: { p_id: string; p_category: string; p_message: string }; Returns: boolean }
       group_tools: { Args: { p_action: string; p_data: Record<string, unknown> }; Returns: unknown }
       set_group_archived: { Args: { p_group_id: string; p_archived: boolean }; Returns: Group }
       replace_availability: {

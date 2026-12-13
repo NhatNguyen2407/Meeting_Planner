@@ -140,15 +140,28 @@ export function shiftedDate(first: string, days: number): string {
 
 export type Repeat = 'weekly' | 'fortnightly' | 'monthly'
 
+function calendarMonth(anchor: Date, offset: number): string {
+  const day = new Date(anchor)
+  day.setMonth(anchor.getMonth() + offset + 1, 0)
+  day.setDate(Math.min(day.getDate(), anchor.getDate()))
+  return formatDate(day)
+}
+
+export function nextRenewal(start: string, period: 'monthly' | 'yearly', today = new Date()): string {
+  const anchor = parseDate(start)
+  const step = period === 'monthly' ? 1 : 12
+  const elapsed = (today.getFullYear() - anchor.getFullYear()) * 12 + today.getMonth() - anchor.getMonth()
+  const months = Math.max(step, Math.floor(elapsed / step) * step)
+  const due = calendarMonth(anchor, months)
+  return due > formatDate(today) ? due : calendarMonth(anchor, months + step)
+}
+
 export function recurrence(first: string, every: Repeat, count: number): string[] {
   const anchor = parseDate(first)
   if (Number.isNaN(+anchor) || !Number.isInteger(count) || count < 2 || count > 12) return []
   const result = Array.from({ length: count }, (_, i) => {
     if (every !== 'monthly') return shiftedDate(first, i * (every === 'weekly' ? 7 : 14))
-    const day = new Date(anchor)
-    day.setMonth(anchor.getMonth() + i + 1, 0)
-    day.setDate(Math.min(day.getDate(), anchor.getDate()))
-    return formatDate(day)
+    return calendarMonth(anchor, i)
   })
   return result.every((date) => date.length === 10) ? result : []
 }

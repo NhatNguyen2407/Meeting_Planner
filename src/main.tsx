@@ -2,6 +2,7 @@ import { lazy, StrictMode, Suspense, useEffect, useLayoutEffect, useState } from
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Link, Route, Routes } from 'react-router-dom'
 import ThemeToggle from './components/ThemeToggle'
+import { AccountActions } from './components/WhoAreYou'
 import { storage, type Profile } from './lib/storage'
 import { applyLanguage, getLanguage, LanguageContext, useLanguage } from './lib/theme'
 import Home from './pages/Home'
@@ -45,6 +46,7 @@ function App() {
             <span>Hangout Planner</span>
           </Link>
           <div className="header-controls">
+            <AccountActions key={profile?.id ?? 'guest'} profile={profile} />
             <LanguageToggle />
             <ThemeToggle />
           </div>
