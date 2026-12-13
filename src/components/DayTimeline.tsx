@@ -1,4 +1,5 @@
-import { resolveMemberTimeline } from '../lib/freeCount'
+import { useMemo } from 'react'
+import { groupAvailability, resolveMemberTimeline } from '../lib/freeCount'
 import type { ResolvedStatus } from '../lib/freeCount'
 import type { Availability, Member } from '../lib/storage'
 import { useLanguage } from '../lib/theme'
@@ -43,9 +44,8 @@ export default function DayTimeline({ date, members, availability }: DayTimeline
     unknown: t('Chưa điền', 'Unmarked'),
   }
   const displayDate = new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'long' })
-  const dayRows = availability.filter((row) => row.date === date)
-  const filledIds = new Set(dayRows.map((row) => row.member_id))
-  const missing = members.filter((member) => !filledIds.has(member.id))
+  const dayRows = useMemo(() => groupAvailability(availability, 'member_id', (row) => row.date === date), [availability, date])
+  const missing = members.filter((member) => !dayRows.has(member.id))
 
   return (
     <section id="day-timeline" className="panel min-w-0 overflow-hidden" aria-labelledby="timeline-heading">
@@ -74,7 +74,7 @@ export default function DayTimeline({ date, members, availability }: DayTimeline
             </div>
           </div>
           {members.map((member) => {
-            const segments = resolveMemberTimeline(dayRows, member.id, date, daytime)
+            const segments = resolveMemberTimeline(dayRows.get(member.id) ?? [], member.id, date, daytime)
             const label = memberLabel(member)
             return (
               <div key={member.id} className="grid grid-cols-[8rem_minmax(0,1fr)] items-center sm:grid-cols-[9rem_minmax(0,1fr)]">

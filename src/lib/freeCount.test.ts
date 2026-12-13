@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   countFreePeople,
+  groupAvailability,
   rankBestDays,
   resolveMemberStatus,
   resolveMemberTimeline,
@@ -109,6 +110,16 @@ describe('availability counts', () => {
 })
 
 describe('planning tools', () => {
+  it('indexes only the selected date or member without losing overlapping entries', () => {
+    const other = { ...allDayFree, member_id: 'lan', date: followingDate }
+    const history = [allDayFree, other, afternoonBusy]
+    const day = groupAvailability(history, 'member_id', row => row.date === date)
+    expect([...day.keys()]).toEqual(['mai'])
+    expect(day.get('mai')).toEqual([allDayFree, afternoonBusy])
+    const mine = groupAvailability(history, 'date', row => row.member_id === 'lan')
+    expect([...mine]).toEqual([[followingDate, [other]]])
+    expect(rankBestDays(history, ['mai'], [followingDate], ALL_DAY, 0)).toEqual([{ date: followingDate, freeCount: 0 }])
+  })
   it('unlocks only group milestones actually reached', () => {
     expect(milestones(0,0,0)).toEqual([])
     expect(milestones(11,4,3).map((m) => m.id)).toEqual(['first','goals'])

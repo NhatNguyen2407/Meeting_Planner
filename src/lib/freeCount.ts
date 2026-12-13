@@ -13,6 +13,22 @@ interface TimelineSegment extends TimeRange {
   status: ResolvedStatus
 }
 
+// Index only the relevant rows once, even for a group with years of history.
+export function groupAvailability(
+  rows: readonly AvailabilityRow[],
+  by: 'date' | 'member_id',
+  include: (row: AvailabilityRow) => boolean,
+) {
+  const groups = new Map<string, AvailabilityRow[]>()
+  for (const row of rows) {
+    if (!include(row)) continue
+    const bucket = groups.get(row[by])
+    if (bucket) bucket.push(row)
+    else groups.set(row[by], [row])
+  }
+  return groups
+}
+
 function resolveWindow(rows: readonly AvailabilityRow[], window: TimeRange): ResolvedStatus {
   if (!isValidRange(window)) return 'unknown'
   let covered = false, unsure = false
@@ -78,13 +94,7 @@ export function countFreePeople(
   date: string,
   window: TimeRange = ALL_DAY,
 ): number {
-  const byMember = new Map<string, AvailabilityRow[]>()
-  for (const row of rows) {
-    if (row.date !== date) continue
-    const spans = byMember.get(row.member_id) ?? []
-    spans.push(row)
-    byMember.set(row.member_id, spans)
-  }
+  const byMember = groupAvailability(rows, 'member_id', (row) => row.date === date)
   let count = 0
   for (const id of memberIds) {
     const spans = byMember.get(id)
@@ -100,15 +110,9 @@ export function rankBestDays(
   window: TimeRange = ALL_DAY,
   minPeople = 1,
 ): { date: string; freeCount: number }[] {
-  const rowsByDate = new Map<string, AvailabilityRow[]>()
-  for (const row of rows) {
-    const dayRows = rowsByDate.get(row.date)
-    if (dayRows) {
-      dayRows.push(row)
-    } else {
-      rowsByDate.set(row.date, [row])
-    }
-  }
+  if (!dates.length) return []
+  const wanted = new Set(dates)
+  const rowsByDate = groupAvailability(rows, 'date', (row) => wanted.has(row.date))
 
   return dates
     .map((date) => ({
@@ -132,18 +136,11 @@ export function suggestSlots(
   const last = new Date(now)
   last.setDate(last.getDate() + 30)
   const end = formatDate(last)
-  const days = new Map<string, Map<string, AvailabilityRow[]>>()
+  const days = groupAvailability(rows, 'date', (row) => row.date >= start && row.date <= end)
   const bookings = bookedTimes(booked)
-  for (const row of rows) {
-    if (row.date < start || row.date > end) continue
-    const members = days.get(row.date) ?? new Map<string, AvailabilityRow[]>()
-    const spans = members.get(row.member_id) ?? []
-    spans.push(row)
-    members.set(row.member_id, spans)
-    days.set(row.date, members)
-  }
   const result: Slot[] = []
-  for (const [date, members] of days) {
+  for (const [date, day] of days) {
+    const members = groupAvailability(day, 'member_id', (row) => row.status !== 'unsure')
     const delta = new Int32Array(97)
     for (const [member, spans] of members) {
       for (const span of resolveMemberTimeline(spans, member, date, ALL_DAY)) {

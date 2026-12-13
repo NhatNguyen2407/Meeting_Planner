@@ -1,5 +1,5 @@
-import { useRef, useState } from 'react'
-import type { AvailabilityRow, AvailabilityStatus } from '../lib/freeCount'
+import { useMemo, useRef, useState } from 'react'
+import { groupAvailability, type AvailabilityRow, type AvailabilityStatus } from '../lib/freeCount'
 import { useLanguage } from '../lib/theme'
 import { datesBetween, formatDate, monthCalendar, parseDate } from '../lib/timeRanges'
 import DayEditor, { STATUS_LABELS, STATUS_OPTIONS } from './DayEditor'
@@ -45,15 +45,11 @@ export default function MyCalendar({ memberId, availability, onChange, readOnly 
   const monthPrefix = formatDate(new Date(year, monthIndex, 1)).slice(0, 7)
   const days = monthCalendar(year, monthIndex)
   const dates = readOnly ? [] : datesBetween(...selection)
-  const rowsByDate = new Map<string, AvailabilityEdit[]>()
+  const rowsByDate = useMemo(
+    () => groupAvailability(availability, 'date', (row) => row.member_id === memberId),
+    [availability, memberId],
+  )
   const DayCell = readOnly ? 'div' : 'button'
-
-  for (const row of availability) {
-    if (row.member_id !== memberId) continue
-    const rows = rowsByDate.get(row.date) ?? []
-    rows.push({ start_time: row.start_time, end_time: row.end_time, status: row.status })
-    rowsByDate.set(row.date, rows)
-  }
 
   const dateLabel = dates.length === 1
     ? dayFormat.format(parseDate(selection[0]))
@@ -209,7 +205,7 @@ export default function MyCalendar({ memberId, availability, onChange, readOnly 
                 key={`${memberId}:${selection[0]}:${selection[1]}`}
                 dates={dates}
                 dateLabel={dateLabel}
-                initialRows={dates.length === 1 ? rowsByDate.get(dates[0]) ?? [] : []}
+                initialRows={dates.length === 1 ? (rowsByDate.get(dates[0]) ?? []).map(({ start_time, end_time, status }) => ({ start_time, end_time, status })) : []}
                 onChange={onChange}
               />
             )}
