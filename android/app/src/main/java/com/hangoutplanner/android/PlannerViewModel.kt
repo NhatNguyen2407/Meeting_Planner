@@ -15,7 +15,6 @@ import java.time.LocalDate
 import java.util.Locale
 import org.json.JSONObject
 
-private val uuidPattern = Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 private const val webHost = "hangout-planner-sand.vercel.app"
 private val webHosts = setOf(webHost, "hangout-planner-pilot-nhat2407.john-bibibi.chatgpt.site")
 
@@ -24,7 +23,6 @@ data class Invite(val groupId: String, val eventId: String? = null)
 fun inviteLink(id: String, eventId: String? = null): String =
     "https://$webHost/g/$id" + (eventId?.let { "?event=$it" } ?: "")
 
-// Pasted share messages can be longer than the text field. Extract the link first.
 fun inviteLine(input: String) = input.trimEnd().substringAfterLast('\n')
 
 fun parseInvite(input: String): Invite? {
@@ -140,8 +138,8 @@ class PlannerViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun planEvent(date: LocalDate, window: TimeRange) {
-        val start = if (window == TimeRange(0, 1440)) 1080 else window.start
-        val end = window.end.takeUnless { window == TimeRange(0, 1440) }
+        val start = if (window == fullDayWindow) 1080 else window.start
+        val end = window.end.takeUnless { window == fullDayWindow }
         draftEvent(EventInput("", date, start, end, "", null, ""))
     }
 

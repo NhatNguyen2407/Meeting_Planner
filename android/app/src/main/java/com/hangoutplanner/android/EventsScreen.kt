@@ -414,12 +414,12 @@ private fun EventCard(
                     Text(input.title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
                 }
                 IconButton(onClick = onShare) {
-                    PlannerIcon(R.drawable.ic_share, lang.text("Chia sẻ ${input.title}", "Share ${input.title}"))
+                    PlannerIcon(R.drawable.ic_share, description = lang.text("Chia sẻ ${input.title}", "Share ${input.title}"))
                 }
                 if (canEdit) {
                     Box {
                         IconButton(onClick = { actionsOpen = true }, enabled = !working) {
-                            PlannerIcon(R.drawable.ic_more, lang.text("Tùy chọn cho ${input.title}", "Options for ${input.title}"))
+                            PlannerIcon(R.drawable.ic_more, description = lang.text("Tùy chọn cho ${input.title}", "Options for ${input.title}"))
                         }
                         DropdownMenu(expanded = actionsOpen, onDismissRequest = { actionsOpen = false }) {
                             DropdownMenuItem(
@@ -656,7 +656,7 @@ private fun EventEditorDialog(
                                         DropdownMenuItem(
                                             text = { Text(place.name) },
                                             trailingIcon = if (place.mapLink != null) {
-                                                { PlannerIcon(R.drawable.ic_link, lang.text("Có bản đồ", "Includes map")) }
+                                                { PlannerIcon(R.drawable.ic_link, description = lang.text("Có bản đồ", "Includes map")) }
                                             } else null,
                                             onClick = {
                                                 expanded = false
@@ -949,7 +949,6 @@ private fun decodePhoto(bytes: ByteArray): Bitmap {
     return requireNotNull(BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options))
 }
 
-// Re-encode an explicitly chosen image. The shared JPEG contains no EXIF or location metadata.
 private fun thumbnail(stream: InputStream): ByteArray {
     val raw = ByteArrayOutputStream()
     val buffer = ByteArray(16384)

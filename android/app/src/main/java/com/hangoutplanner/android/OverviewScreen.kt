@@ -549,7 +549,6 @@ private enum class Tool(val vi: String, val en: String, val hintVi: String, val 
     Settings("Quyền riêng tư và giao diện", "Privacy & appearance", "Lịch cá nhân, màu nhóm và đồng bộ lịch.", "Schedule visibility, group colors and calendar sync.", "M12 2 4 5v6q0 7 8 11 8-4 8-11V5ZM8.5 11.5l2.5 2.5 5-5"),
 }
 
-// UI state is scoped to a single member in a single group. All network access goes through the repository.
 internal class ToolState(
     val model: PlannerViewModel, val data: GroupData, val me: Member, val board: GroupBoard,
     private val dispatch: (String, JSONObject, (String?) -> Unit) -> Unit,
@@ -640,12 +639,12 @@ internal fun GroupOverview(model: PlannerViewModel, group: GroupData, member: Me
     Column(Modifier.fillMaxSize().imePadding().padding(horizontal = 16.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = ::back, enabled = !state.busy) {
-                PlannerIcon(R.drawable.ic_back, lang.text("Quay lại", "Back"))
+                PlannerIcon(R.drawable.ic_back, description = lang.text("Quay lại", "Back"))
             }
             Text(selected?.let { lang.text(it.vi, it.en) } ?: menu, Modifier.weight(1f).semantics { heading() },
                 style = MaterialTheme.typography.titleLarge)
             IconButton(onClick = model::refreshGroup, enabled = !state.busy) {
-                PlannerIcon(R.drawable.ic_refresh, lang.text("Tải lại", "Refresh"))
+                PlannerIcon(R.drawable.ic_refresh, description = lang.text("Tải lại", "Refresh"))
             }
         }
         issue()

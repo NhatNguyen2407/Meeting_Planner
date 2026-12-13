@@ -52,7 +52,6 @@ export default function Overview({ members, availability, onPlan }: OverviewProp
   const filterEnd = dateEnd || lastDay
   const today = formatDate(new Date())
   const activeWindow = timeFilter === 'custom' ? customWindow : PRESETS.find((preset) => preset.id === timeFilter) ?? ALL_DAY
-  // The calendar and ranked list share one calculation, including when the date filter spans months.
   const ranked = useMemo(() => {
     const dates = new Set<string>()
     for (const {date, status} of availability) {

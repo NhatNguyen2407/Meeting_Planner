@@ -14,7 +14,6 @@ private fun TimeRange.isValid(): Boolean = start >= 0 && start < end && end <= 1
 private fun TimeRange.overlaps(other: TimeRange): Boolean =
     isValid() && other.isValid() && start < other.end && other.start < end
 
-// Input rows describe one member and date. Touching free ranges form continuous coverage.
 internal fun resolveAvailability(rows: List<Availability>, window: TimeRange): Status {
     if (!window.isValid()) return Status.Unknown
     val overlapping = rows.filter { it.range.overlaps(window) }
@@ -80,7 +79,6 @@ internal fun availabilityTimeline(
 
 internal data class Slot(val date: LocalDate, val range: TimeRange, val count: Int)
 
-// Count each member once per valid start via two boundaries, then scan the day once.
 internal fun suggestSlots(
     rows: List<Availability>,
     duration: Int,

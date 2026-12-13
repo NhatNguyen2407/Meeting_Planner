@@ -38,14 +38,11 @@ export default function Home({ profile, onProfile }: Props) {
   const [retry, setRetry] = useState(0)
   const navigate = useNavigate()
   const profileId = profile?.id
-  const requestDelete = new URLSearchParams(window.location.search).has('delete')
+  const params = new URLSearchParams(window.location.search)
+  const requestDelete = params.has('delete')
 
   useEffect(() => {
-    if (!profileId) {
-      setGroups(null)
-      setName('')
-      return
-    }
+    if (!profileId) return
     let current = true
     let latest = 0
 
@@ -127,18 +124,17 @@ export default function Home({ profile, onProfile }: Props) {
           </section>
         </div>
       ) : <div className="home-profile-setup mt-4"><ProfileSetup onReady={onProfile} initialRecovering={requestDelete} /></div>}
-      <ProfilePrivacy key={profile?.id ?? 'guest'} profile={profile} onProfile={onProfile}/>
+      <ProfilePrivacy profile={profile} onProfile={onProfile} open={requestDelete || params.has('privacy')}/>
     </main>
   )
 }
 
-function ProfilePrivacy({profile, onProfile}: Props) {
+function ProfilePrivacy({profile, onProfile, open}: Props & {open: boolean}) {
   const { t } = useLanguage()
   const [name,setName] = useState('')
   const [failed,setFailed] = useState(false)
   const [busy,setBusy] = useState(false)
-  const params = new URLSearchParams(window.location.search)
-  return <details className="panel tool-section mt-4" open={params.has('delete') || params.has('privacy')}>
+  return <details className="panel tool-section mt-4" open={open}>
     <summary className="cursor-pointer py-3 font-semibold">{t('Quyền riêng tư và xóa hồ sơ', 'Privacy & profile deletion')}</summary>
     <div className="tool-stack text-sm">
       <p>{storage.isLocal ? t('Dữ liệu nằm trong trình duyệt này.', 'Data stays in this browser.') :

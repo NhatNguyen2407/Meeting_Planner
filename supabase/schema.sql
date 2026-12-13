@@ -67,7 +67,6 @@ create schema hangout_private;
 revoke all on schema hangout_private from public;
 grant usage on schema hangout_private to anon;
 
--- The random group ID in the invite link is the group's access credential.
 create function hangout_private.request_group_id()
 returns uuid
 language sql
@@ -88,7 +87,6 @@ $$;
 revoke all on function hangout_private.request_group_id() from public, anon, authenticated;
 grant execute on function hangout_private.request_group_id() to anon;
 
--- Profile proofs are sent only with the relevant request and stored as hashes.
 create function hangout_private.request_profile_claim()
 returns table (profile_id uuid, key_hash bytea)
 language sql
@@ -174,7 +172,6 @@ as $$
   where p.id = (select hangout_private.current_profile_id());
 $$;
 
--- A shared lock serializes writes with archiving, including writes from older tabs.
 create function hangout_private.lock_active_group()
 returns boolean
 language plpgsql
@@ -198,7 +195,6 @@ begin
 end;
 $$;
 
--- Group lock first, then member lock, to serialize with both archiving and claims.
 create function hangout_private.lock_owned_member(p_member_id uuid)
 returns boolean
 language plpgsql
@@ -493,10 +489,8 @@ grant execute on function public.load_group(uuid), public.replace_availability(u
 
 commit;
 
--- Planner tools v1. On an existing group/profile installation run from here to the end.
 begin;
 
--- Only narrow RPCs can reach these tables. Group invitees aren't members yet.
 create table hangout_private.planner_members (
   member_id uuid primary key references public.members on delete cascade,
   free_until timestamptz,
@@ -509,7 +503,6 @@ create table hangout_private.planner_groups (
   theme text not null check (theme in ('plum','jade','blue','rose','clay'))
 );
 
--- During the pilot, all tools are open. Only a database administrator can grant a pass.
 create table hangout_private.planner_passes (
   id uuid primary key default gen_random_uuid(),
   sponsor_id uuid references public.profiles on delete cascade,
@@ -525,7 +518,6 @@ create table hangout_private.planner_policy (
 );
 insert into hangout_private.planner_policy default values;
 
--- A group has one small, ordered board. Photos and individual ballots never travel in a board read.
 create table hangout_private.planner_items (
   id uuid primary key,
   group_id uuid not null references public.groups on delete cascade,
@@ -575,7 +567,6 @@ language sql stable security invoker set search_path = '' as $$
     else 'free' end;
 $$;
 
--- A member can keep their availability off guest links. Membership still gives access.
 create function hangout_private.visible_members()
 returns setof uuid language sql stable security definer set search_path = '' as $$
   select m.id from public.members m
@@ -626,7 +617,6 @@ language sql stable security invoker set search_path = '' as $$
   );
 $$;
 
--- Holding the group lock makes quota checks, poll closure and batch writes atomic.
 create function hangout_private.group_tools(p_action text, p_data jsonb) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -658,7 +648,6 @@ begin
       from hangout_private.planner_photos ph join hangout_private.planner_items i on i.id=ph.item_id
       where i.group_id=gid and i.id=target);
   end if;
-  -- Members may withdraw their personal signals or calendar links even in an archive.
   if p_action in ('privacy','stop','revoke') then
     perform 1 from public.groups where id=gid for share;
   elsif not hangout_private.lock_active_group() then raise insufficient_privilege; end if;
@@ -789,7 +778,6 @@ language sql security invoker set search_path = '' as $$
   select hangout_private.group_tools(p_action,p_data);
 $$;
 
--- Only the holder of the profile proof can delete it. Shared events and groups remain.
 create function hangout_private.delete_profile(p_username text) returns boolean
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -808,8 +796,6 @@ language sql security invoker set search_path = '' as $$
   select hangout_private.delete_profile(p_username);
 $$;
 
--- PostgREST's media handler makes the subscription usable by ordinary calendar clients.
--- The link is a separate random capability. It never contains the profile proof or a group invite.
 create domain public."*/*" as bytea;
 create function hangout_private.ical_text(s text) returns text
 language sql immutable strict set search_path = '' as $$

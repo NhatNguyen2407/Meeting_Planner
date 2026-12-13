@@ -729,7 +729,6 @@ export function Plans(props: ToolProps & { kind: 'trip' | 'series'; locked: bool
   </>
 }
 
-// Money stays in integer đồng or cents throughout. The smallest IDs get the leftover units.
 export function minorAmount(value: string, currency: Currency): number | null {
   const raw = value.trim().replace(',', '.')
   if (!(currency === 'VND' ? /^\d+$/ : /^\d+(?:\.\d{1,2})?$/).test(raw)) return null
@@ -766,21 +765,14 @@ export function settle(items: BoardItem[], currency: Currency) {
   return payments
 }
 
-export function Expenses(props: ToolProps & { locked:boolean }) {
-  const { group, board, locked, send, working } = props
-  const { t,locale,language } = useLanguage()
+function ExpenseForm({group, send, working}: ToolProps) {
+  const { t, language } = useLanguage()
   const [currency,setCurrency] = useState<Currency>(language==='vi' ? 'VND' : 'USD')
   const [value,setValue] = useState('')
   const [title,setTitle] = useState('')
   const [people,setPeople] = useState(() => group.members.map((m) => m.id))
   const amount = minorAmount(value,currency)
-  const bills = board.items.filter((i) => i.kind==='expense')
-  const format = (value:number, unit:Currency) => new Intl.NumberFormat(locale,{style:'currency',currency:unit}).format(unit==='USD'?value/100:value)
-  const name = (id:string) => group.members.find((m) => m.id===id)?.name ?? t('Thành viên cũ','Former member')
-  const payments = (['VND','USD'] as const).flatMap((unit) => settle(bills,unit).map((p) => ({ ...p,unit })))
-  return <>
-    {locked && <p className="tool-note">{t('Cần gói nâng cấp để ghi chi phí mới.', 'An upgrade is required to add expenses.')}</p>}
-    {!locked && !group.group.archived_at && <form className="panel tool-section tool-stack" onSubmit={async (e) => {
+  return <form className="panel tool-section tool-stack" onSubmit={async (e) => {
       e.preventDefault()
       if (amount && people.length && await send({action:'add',kind:'expense',title:title.trim(),amount,people,currency})) {
         setValue(''); setTitle('')
@@ -801,7 +793,24 @@ export function Expenses(props: ToolProps & { locked:boolean }) {
       </fieldset>
       {people.length>100 && <p className="tool-note">{t('Chọn tối đa 100 người cho mỗi khoản.', 'Choose up to 100 people per expense.')}</p>}
       <button className="button button-primary" disabled={!title.trim() || !amount || !people.length || people.length>100 || working}>{t('Ghi chi phí','Add expense')}</button>
-    </form>}
+    </form>
+}
+
+export function Expenses(props: ToolProps & { locked:boolean }) {
+  const { group, board, locked } = props
+  const { t, locale } = useLanguage()
+  const bills = board.items.filter((i) => i.kind==='expense')
+  const names = new Map(group.members.map((m) => [m.id, m.name]))
+  const name = (id:string) => names.get(id) ?? t('Thành viên cũ','Former member')
+  const formats = {
+    VND: new Intl.NumberFormat(locale,{style:'currency',currency:'VND'}),
+    USD: new Intl.NumberFormat(locale,{style:'currency',currency:'USD'}),
+  }
+  const format = (value:number, unit:Currency) => formats[unit].format(unit==='USD'?value/100:value)
+  const payments = (['VND','USD'] as const).flatMap((unit) => settle(bills,unit).map((p) => ({ ...p,unit })))
+  return <>
+    {locked && <p className="tool-note">{t('Cần gói nâng cấp để ghi chi phí mới.', 'An upgrade is required to add expenses.')}</p>}
+    {!locked && !group.group.archived_at && <ExpenseForm {...props}/>}
     {bills.length>0 && <section className="panel tool-section tool-stack">
       <h3 className="section-title">{t('Gợi ý hoàn tiền','Suggested repayments')}</h3>
       {payments.map(({from,to,amount,unit}) => <p key={from+to+unit} className="tool-row between">
@@ -970,7 +979,6 @@ function recapImage(lines:string[]) {
   return canvas.toDataURL('image/png')
 }
 
-// Group milestones are derived from shared plans and checked-off goals, never from individual rankings.
 export function milestones(total: number, places: number, goals: number) {
   return [
     { id:'first', unlocked:total >= 1, vi:'Cuộc hẹn đầu tiên', en:'First hangout planned' },

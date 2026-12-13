@@ -197,21 +197,21 @@ private fun PlannerApp(model: PlannerViewModel) {
                 },
                 navigationIcon = {
                     if (groupId != null) IconButton(onClick = model::goHome, enabled = !model.writing) {
-                        PlannerIcon(R.drawable.ic_back, lang.text("Nhóm của tôi", "My groups"))
+                        PlannerIcon(R.drawable.ic_back, description = lang.text("Nhóm của tôi", "My groups"))
                     }
                 },
                 actions = {
                     if (groupId == null) {
                         IconButton(onClick = { overlay = DialogType.Settings }) {
-                            PlannerIcon(R.drawable.ic_settings, lang.text("Cài đặt", "Settings"))
+                            PlannerIcon(R.drawable.ic_settings, description = lang.text("Cài đặt", "Settings"))
                         }
                     } else {
                         if (data != null) IconButton(onClick = ::share, enabled = !model.writing) {
-                            PlannerIcon(R.drawable.ic_share, lang.text("Chia sẻ lời mời", "Share invite"))
+                            PlannerIcon(R.drawable.ic_share, description = lang.text("Chia sẻ lời mời", "Share invite"))
                         }
                         Box {
                             IconButton(onClick = { menu = true }, enabled = !model.writing) {
-                                PlannerIcon(R.drawable.ic_more, lang.text("Tùy chọn", "Options"))
+                                PlannerIcon(R.drawable.ic_more, description = lang.text("Tùy chọn", "Options"))
                             }
                             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                                 DropdownMenuItem(

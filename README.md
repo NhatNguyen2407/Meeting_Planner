@@ -56,7 +56,7 @@ Open `/android-preview.html` to explore the Android design or `/android-preview.
 
 ## Connect Supabase
 
-**Existing installations with global profiles and archived groups** should run only the final block starting at `-- Planner tools v1` through its closing `commit;` in [schema.sql](supabase/schema.sql), once. Check that `select to_regprocedure('public.group_tools(text,jsonb)');` returns null before applying it. A non-null result means the tools are already installed. Keep `hangout_private` outside the Data API's exposed schemas. The new group features use member-scoped RPCs through the same storage adapter. The SQL keeps existing groups, profiles and events.
+**Existing installations with global profiles and archived groups** should run only the second transaction, starting with `begin;` immediately before `create table hangout_private.planner_members` through its closing `commit;` in [schema.sql](supabase/schema.sql), once. Check that `select to_regprocedure('public.group_tools(text,jsonb)');` returns null before applying it. A non-null result means the tools are already installed. Keep `hangout_private` outside the Data API's exposed schemas. The new group features use member-scoped RPCs through the same storage adapter. The SQL keeps existing groups, profiles and events.
 
 **New installations** use the full file instead.
 

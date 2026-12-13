@@ -35,3 +35,24 @@ Run `./gradlew :app:testDebugUnitTest :app:lintDebug :app:bundleRelease`. Check 
 In Play Console, start with an internal test. Provide a public privacy notice, a working web deletion URL, a support contact, Data safety and content declarations, store assets and reviewer access. Check user-generated content reporting and moderation requirements before public release. Keep the pilot free until purchases can be verified and managed. This source does not publish to Play, charge people or create a production signing identity.
 
 Group schedules retain the web app's local date and time model. A group should agree on one time zone when planning across regions. Changes require a server connection. If a save fails, the form retains its draft while open so you can retry.
+
+## Gradle launcher notices
+
+The launcher scripts were modified to remove comments. Their executable commands are unchanged. These notices apply to the Gradle launchers distributed in this directory.
+
+- `gradlew` — Copyright © 2015-2021 the original authors.
+- `gradlew.bat` — Copyright 2015 the original author or authors.
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+     https://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+
+SPDX-License-Identifier: Apache-2.0

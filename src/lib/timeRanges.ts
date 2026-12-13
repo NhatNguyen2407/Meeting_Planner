@@ -32,7 +32,6 @@ export function isValidRange({ start_time, end_time }: TimeRange): boolean {
 
 type Booking = { date: string; start_time: string; end_time: string | null }
 
-// An open-ended 23:45 plan also reserves the first 45 minutes of the next day.
 export function bookedTimes(events: readonly Booking[]) {
   const days = new Map<string, { from: number; to: number }[]>()
   function add(date: string, from: number, to: number) {

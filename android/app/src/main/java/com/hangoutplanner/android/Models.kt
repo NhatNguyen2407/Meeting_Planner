@@ -8,6 +8,10 @@ import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.ZoneId
 
+internal val uuidPattern = Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", RegexOption.IGNORE_CASE)
+
+fun formatTime(minutes: Int) = (minutes / 60).toString().padStart(2, '0') + ":" + (minutes % 60).toString().padStart(2, '0')
+
 data class Profile(val id: String, val username: String)
 
 data class PlannerGroup(
@@ -75,7 +79,6 @@ fun eventAgenda(events: List<HangoutEvent>, linkedId: String?, now: LocalDateTim
     )
 }
 
-// For events without an end, suggest one hour. Never silently move a stop to tomorrow.
 fun nextStopStart(day: List<HangoutEvent>): Int? =
     day.maxOfOrNull { it.input.plannedEnd }?.takeIf { it < 1440 }
 
@@ -90,7 +93,6 @@ fun safeMapLink(value: String?): String? {
 data class GroupPlace(val name: String, val mapLink: String?)
 
 fun groupPlaces(events: List<HangoutEvent>, editingId: String?, now: LocalDateTime): List<GroupPlace> {
-    // Prefer the most recently visited locations, then the nearest planned ones.
     val pastStart = now.hour * 60 + now.minute
     val (visited, planned) = events.sortedWith(eventOrder).partition { (_, input) ->
         input.date < now.toLocalDate() || (input.date == now.toLocalDate() && input.start <= pastStart)
@@ -119,12 +121,10 @@ data class GroupData(
     val rsvps: List<Rsvp>,
 )
 
-// PostgreSQL returns numeric offsets. Android 8's Instant.parse expects a trailing Z.
 internal fun boardTime(value: String): Instant = OffsetDateTime.parse(value).toInstant()
 
 data class BoardMember(val id: String, val freeUntil: Instant?, val recap: Boolean)
 
-// The API only sends the current member's selections and the allowed aggregate.
 data class GroupItem(
     val id: String,
     val kind: String,
@@ -167,7 +167,6 @@ enum class Frequency { Weekly, Fortnightly, Monthly }
 
 internal fun recurrence(date: LocalDate, frequency: Frequency, count: Int): List<LocalDate> {
     if (count !in 2..12) return emptyList()
-    // Always offset from the original date, so Jan 31 → Feb 28 → Mar 31.
     return List(count) { i ->
         when (frequency) {
             Frequency.Weekly -> date.plusWeeks(i.toLong())
@@ -180,7 +179,6 @@ internal fun recurrence(date: LocalDate, frequency: Frequency, count: Int): List
 internal val EventInput.plannedEnd: Int get() = end ?: (start + 60)
 
 internal fun EventInput.conflictsWith(other: EventInput): Boolean {
-    // Compare wall-clock minutes, including an assumed hour that crosses midnight.
     val offset = (other.date.toEpochDay() - date.toEpochDay()) * 1440
     return start < offset + other.plannedEnd && plannedEnd > offset + other.start
 }

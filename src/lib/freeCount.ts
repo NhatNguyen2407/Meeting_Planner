@@ -13,7 +13,6 @@ interface TimelineSegment extends TimeRange {
   status: ResolvedStatus
 }
 
-// Index only the relevant rows once, even for a group with years of history.
 export function groupAvailability(
   rows: readonly AvailabilityRow[],
   by: 'date' | 'member_id',
@@ -125,7 +124,6 @@ export function rankBestDays(
 
 export type Slot = TimeRange & { date: string; count: number }
 
-// Each continuous free interval contributes two boundaries instead of 96 separate availability checks.
 export function suggestSlots(
   rows: readonly AvailabilityRow[], duration: number, now: Date,
   booked: readonly { date: string; start_time: string; end_time: string | null }[] = [],

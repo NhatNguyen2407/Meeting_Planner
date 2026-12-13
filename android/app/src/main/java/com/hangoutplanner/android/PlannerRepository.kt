@@ -87,7 +87,7 @@ class PlannerRepository(context: Context) {
 
     suspend fun recoverProfile(code: String): Profile = mutate {
         val parts = code.trim().lowercase(Locale.ROOT).split('.')
-        if (parts.size != 2 || !UUID_PATTERN.matches(parts[0]) || !PROFILE_KEY.matches(parts[1])) {
+        if (parts.size != 2 || !uuidPattern.matches(parts[0]) || !PROFILE_KEY.matches(parts[1])) {
             throw PlannerException(PlannerError.InvalidProfileCode)
         }
         val proof = Credentials(parts[0], "", parts[1])
@@ -115,7 +115,7 @@ class PlannerRepository(context: Context) {
     }
 
     suspend fun getGroup(groupId: String): GroupData? = io {
-        if (!UUID_PATTERN.matches(groupId)) return@io null
+        if (!uuidPattern.matches(groupId)) return@io null
         loadGroup(groupId.lowercase(Locale.ROOT), active)
     }
 
@@ -264,7 +264,6 @@ class PlannerRepository(context: Context) {
     }
 
     suspend fun updateBoard(group: String, action: String, payload: JSONObject): Pair<GroupBoard, String?> = mutate {
-        // A retry after a lost response must keep the same bill or itinerary ID.
         if (action == "add" && !payload.has("id")) {
             val key = group + requireProfile().id + payload.toString()
             val id = pendingItem?.takeIf { it.first == key }?.second ?: UUID.randomUUID().toString()
@@ -418,7 +417,7 @@ class PlannerRepository(context: Context) {
         cipher.init(Cipher.DECRYPT_MODE, encryptionKey(), GCMParameterSpec(128, iv))
         val value = JSONObject(String(cipher.doFinal(encrypted), Charsets.UTF_8))
         Credentials(value.getString("id"), value.getString("username"), value.getString("key"))
-            .takeIf { UUID_PATTERN.matches(it.id) && USERNAME.matches(it.username) && PROFILE_KEY.matches(it.key) }
+            .takeIf { uuidPattern.matches(it.id) && USERNAME.matches(it.username) && PROFILE_KEY.matches(it.key) }
     }.getOrNull()
 
     private fun writeCredentials(slot: String, credentials: Credentials, removePending: Boolean = false) {
@@ -452,7 +451,7 @@ class PlannerRepository(context: Context) {
     }
 
     private companion object {
-        val UUID_PATTERN = Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", RegexOption.IGNORE_CASE)
+        val CLOCK = Regex("(?:[01][0-9]|2[0-3]):[0-5][0-9]|24:00")
         val USERNAME = Regex("[a-z0-9_.]{3,24}")
         val PROFILE_KEY = Regex("[0-9a-f]{64}")
         val PUBLISHABLE_KEY = Regex("sb_publishable_[a-zA-Z0-9_-]+")
@@ -467,7 +466,7 @@ class PlannerRepository(context: Context) {
         const val HEX = "0123456789abcdef"
 
         fun validId(value: String): String {
-            if (!UUID_PATTERN.matches(value)) throw PlannerException(PlannerError.InvalidInput)
+            if (!uuidPattern.matches(value)) throw PlannerException(PlannerError.InvalidInput)
             return value.lowercase(Locale.ROOT)
         }
 
@@ -497,10 +496,8 @@ class PlannerRepository(context: Context) {
             for ((key, value) in properties) put(key, value ?: JSONObject.NULL)
         }
 
-        fun formatTime(minutes: Int) = (minutes / 60).toString().padStart(2, '0') + ":" + (minutes % 60).toString().padStart(2, '0')
-
         fun readTime(raw: String): Int {
-            if (!Regex("(?:[01][0-9]|2[0-3]):[0-5][0-9]|24:00").matches(raw)) throw PlannerException(PlannerError.Server)
+            if (!CLOCK.matches(raw)) throw PlannerException(PlannerError.Server)
             return raw.substring(0, 2).toInt() * 60 + raw.substring(3).toInt()
         }
 

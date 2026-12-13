@@ -59,8 +59,8 @@ interface ProfileCredentials extends Profile {
 
 export type BoardTheme = 'plum' | 'jade' | 'blue' | 'rose' | 'clay'
 export type Currency = 'VND' | 'USD'
-export type BoardKind = 'place' | 'goal' | 'match' | 'poll' | 'expense' | 'memory' | 'trip' | 'series'
-export type ItemDetails = {
+type BoardKind = 'place' | 'goal' | 'match' | 'poll' | 'expense' | 'memory' | 'trip' | 'series'
+type ItemDetails = {
   map?: string | null
   cost?: number
   options?: string[]
@@ -74,7 +74,6 @@ export type BoardItem = {
   owner_id: string
   title: string
   kind: BoardKind
-  created_at: string
   done_at: string | null
   event_id: string | null
   photo: boolean
@@ -91,7 +90,7 @@ export type Board = {
   members: { id: string; free_until: string | null; recap: boolean }[]
   items: BoardItem[]
 }
-export type NewItem = ItemDetails & {
+type NewItem = ItemDetails & {
   kind: BoardKind
   title: string
   id?: string
@@ -152,6 +151,7 @@ function publicProfile({ id, username }: Profile): Profile {
 }
 
 function readProfile(): ProfileCredentials | null {
+  if (sessionProfile) return sessionProfile
   try {
     const stored = localStorage.getItem(currentProfileKey)
     if (stored) {
@@ -160,10 +160,8 @@ function readProfile(): ProfileCredentials | null {
         return profile
       }
     }
-  } catch {
-    // A profile can still be used for this visit if the browser blocks localStorage.
-  }
-  return sessionProfile
+  } catch {}
+  return null
 }
 
 function requireProfile(): ProfileCredentials {
@@ -173,11 +171,11 @@ function requireProfile(): ProfileCredentials {
 }
 
 function rememberProfile(profile: ProfileCredentials): Profile {
-  sessionProfile = profile
   try {
     localStorage.setItem(currentProfileKey, JSON.stringify(profile))
+    sessionProfile = null
   } catch {
-    // The recovery code remains available in this visit.
+    sessionProfile = profile
   }
   return publicProfile(profile)
 }
@@ -260,7 +258,6 @@ function checkResult<T>(result: { data: T; error: unknown }, message: string): T
   return result.data
 }
 
-// Browser-only mode stores raw votes with the group. Only the member view reaches the UI.
 function emptyLocalBoard(): LocalBoard {
   return { items: [], members: [], ballots: {}, hidden: [], photos: {}, theme: 'plum' }
 }
@@ -283,17 +280,19 @@ function localView(board: LocalBoard, me: string): Board {
   }
 }
 
-function removeLocalItem(board: LocalBoard, id: string) {
-  board.items = board.items.filter((item) => item.id !== id)
-  delete board.ballots[id]
-  delete board.photos[id]
+function removeLocalItems(board: LocalBoard, remove: (item: BoardItem) => boolean) {
+  board.items = board.items.filter((item) => {
+    if (!remove(item)) return true
+    delete board.ballots[item.id]
+    delete board.photos[item.id]
+    return false
+  })
 }
 
 function localTools(data: LocalGroup, profileId: string, cmd: ToolAction): Board {
   const me = data.members.find((m) => m.profile_id === profileId)?.id
   if (!me) throw new Error(missingMember)
   const board = data.board ??= emptyLocalBoard()
-  const stamp = new Date().toISOString()
   const invalid = () => new Error('Invalid group action')
   switch (cmd.action) {
     case 'read': break
@@ -357,7 +356,7 @@ function localTools(data: LocalGroup, profileId: string, cmd: ToolAction): Board
         details = { event_ids: events.map((e) => e.id) }
       }
       board.items.unshift({
-        id, owner_id: me, kind, title: title.trim(), details, done_at: null, created_at: stamp,
+        id, owner_id: me, kind, title: title.trim(), details, done_at: null,
         event_id: cmd.event_id ?? null, photo: Boolean(jpeg), voters: 0, counts: [], mine: null,
       })
       break
@@ -375,10 +374,10 @@ function localTools(data: LocalGroup, profileId: string, cmd: ToolAction): Board
         ballots[me] = choices
       } else if (cmd.action === 'done') {
         if (!['place','goal'].includes(item.kind) && (!item.details.options || item.owner_id !== me)) throw invalid()
-        item.done_at = cmd.done ? item.done_at ?? stamp : null
+        item.done_at = cmd.done ? item.done_at ?? new Date().toISOString() : null
       } else {
         if (item.owner_id !== me) throw invalid()
-        removeLocalItem(board, item.id)
+        removeLocalItems(board, (entry) => entry.id === item.id)
       }
       break
     }
@@ -389,7 +388,7 @@ function localTools(data: LocalGroup, profileId: string, cmd: ToolAction): Board
 
 function forgetProfile() {
   sessionProfile = null
-  localStorage.removeItem(currentProfileKey)
+  try { localStorage.removeItem(currentProfileKey) } catch {}
 }
 
 function removeLocalMembership(data: LocalGroup, profileId: string) {
@@ -404,10 +403,9 @@ function removeLocalMembership(data: LocalGroup, profileId: string) {
     board.members = board.members.filter((m) => m.id !== me)
     board.hidden = board.hidden.filter((id) => id !== me)
     for (const votes of Object.values(board.ballots)) delete votes[me]
-    for (const item of board.items) if (item.owner_id === me) removeLocalItem(board, item.id)
+    removeLocalItems(board, (item) => item.owner_id === me)
   }
 }
-
 
 export const storage = {
   isLocal: isLocalMode,
@@ -471,9 +469,19 @@ export const storage = {
     return profile ? publicProfile(profile) : null
   },
 
-  getProfileCode(): string | null {
+  watchProfile(changed: (profile: Profile | null) => void) {
+    const sync = (event: StorageEvent) => {
+      if (event.key !== null && event.key !== currentProfileKey) return
+      sessionProfile = null
+      changed(storage.getProfile())
+    }
+    window.addEventListener('storage', sync)
+    return () => window.removeEventListener('storage', sync)
+  },
+
+  getProfileCode(expectedId: string): string | null {
     const profile = readProfile()
-    return profile ? `${profile.id}.${profile.key}` : null
+    return profile?.id === expectedId ? `${profile.id}.${profile.key}` : null
   },
 
   async registerProfile(value: string): Promise<Profile> {
@@ -718,9 +726,7 @@ export const storage = {
         if (!data.events.some(({ id }) => id === eventId)) throw new Error(missingEvent)
         data.events = data.events.filter(({ id }) => id !== eventId)
         data.rsvps = data.rsvps.filter(({ event_id }) => event_id !== eventId)
-        if (data.board) {
-          for (const item of data.board.items) if (item.event_id === eventId) removeLocalItem(data.board, item.id)
-        }
+        if (data.board) removeLocalItems(data.board, (item) => item.event_id === eventId)
       })
       return
     }
@@ -769,8 +775,6 @@ export const storage = {
       } else {
         localStorage.setItem(key, personId)
       }
-    } catch {
-      // A browser that blocks localStorage can still choose a person for this visit.
-    }
+    } catch {}
   },
 }

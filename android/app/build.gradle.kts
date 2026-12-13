@@ -31,7 +31,6 @@ android {
         buildConfigField("String", "SUPABASE_PUBLISHABLE_KEY", buildString("HANGOUT_SUPABASE_PUBLISHABLE_KEY"))
     }
 
-    // The upload key belongs to the publisher. CI may supply it without checking it into Git.
     val storePath = providers.environmentVariable("HANGOUT_KEYSTORE_PATH").orNull
     if (!storePath.isNullOrBlank()) {
         val upload = signingConfigs.create("upload") {

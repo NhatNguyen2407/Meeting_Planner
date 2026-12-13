@@ -56,7 +56,6 @@ val presets = listOf(
     Preset("night", "Đêm", "Night", TimeRange(1260, 1440)),
 )
 
-fun formatTime(minutes: Int): String = "%02d:%02d".format(Locale.ROOT, minutes / 60, minutes % 60)
 
 fun formatDate(date: LocalDate, lang: Lang): String =
     date.format(DateTimeFormatter.ofPattern(lang.text("EEE, d MMM, yyyy", "EEE, d MMM yyyy"), lang.locale))
@@ -149,8 +148,8 @@ fun plannerStatusColor(status: Status): Color {
 @Composable
 fun PlannerIcon(
     @DrawableRes icon: Int,
-    description: String? = null,
     modifier: Modifier = Modifier,
+    description: String? = null,
     tint: Color = LocalContentColor.current,
 ) {
     Icon(painterResource(icon), contentDescription = description, modifier = modifier, tint = tint)
@@ -204,7 +203,6 @@ fun DateField(value: LocalDate, label: String, lang: Lang, onValue: (LocalDate) 
     }
 }
 
-/** Original event minutes remain intact until the user changes them. */
 @Composable
 fun TimePicker(
     value: Int?,

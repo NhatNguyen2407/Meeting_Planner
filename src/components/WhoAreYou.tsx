@@ -97,7 +97,7 @@ export function ProfileCode({ profile }: { profile: Profile }) {
   const [manualCode, setManualCode] = useState<string | null>(null)
 
   async function copyCode() {
-    const code = storage.getProfileCode()
+    const code = storage.getProfileCode(profile.id)
     if (!code) return
     try {
       await navigator.clipboard.writeText(code)

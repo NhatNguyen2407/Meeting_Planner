@@ -23,9 +23,7 @@ export function useLanguage() {
 export function getLanguage(): Language {
   try {
     if (localStorage.getItem(languageKey) === 'en') return 'en'
-  } catch {
-    // The default still works when browser storage is unavailable.
-  }
+  } catch {}
   return 'vi'
 }
 
@@ -33,27 +31,21 @@ export function applyLanguage(language: Language) {
   document.documentElement.lang = language
   try {
     localStorage.setItem(languageKey, language)
-  } catch {
-    // The current page can still apply the selected language.
-  }
+  } catch {}
 }
 
 export function getTheme(): Theme {
   try {
     const value = localStorage.getItem(themeKey)
     if (value === 'dark' || value === 'light') return value
-  } catch {
-    // System preference still works when browser storage is unavailable.
-  }
+  } catch {}
   return 'system'
 }
 
 export function setTheme(theme: Theme) {
   try {
     localStorage.setItem(themeKey, theme)
-  } catch {
-    // The current page can still apply the selected theme.
-  }
+  } catch {}
 }
 
 export function applyTheme(theme: Theme) {

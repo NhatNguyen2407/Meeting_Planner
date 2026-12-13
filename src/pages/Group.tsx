@@ -64,7 +64,6 @@ function useBoard(id: string, person: string | undefined, visible: boolean) {
     setError(null)
     const version = ++request.current
     try {
-      // Reuse the same item ID after a timeout. A lost response must not duplicate a bill.
       if (cmd.action === 'add' && !cmd.id) {
         const signature = JSON.stringify(cmd)
         if (retry.current?.signature !== signature) retry.current = {signature, id: crypto.randomUUID()}
@@ -175,11 +174,6 @@ function GroupWorkspace({ id, profile, onProfile }: ProfileProps & { id: string 
     } finally {
       writing.current -= 1
     }
-  }
-
-  function useProfile(selected: Profile) {
-    onProfile(selected)
-    setShowArchiveProfile(false)
   }
 
   async function joinGroup(name: string, legacyMemberId?: string) {
@@ -358,7 +352,7 @@ function GroupWorkspace({ id, profile, onProfile }: ProfileProps & { id: string 
         {!showWorkspace ? (
           profile ? (
             <WhoAreYou profile={profile} members={data.members.filter((member) => !member.profile_id)} preferredMemberId={storage.getPerson(id)} onJoin={joinGroup} />
-          ) : <ProfileSetup onReady={useProfile} initialRecovering={isArchived} />
+          ) : <ProfileSetup onReady={onProfile} initialRecovering={isArchived} />
         ) : (
           <>
             {visibleTab === 'calendar' && currentMember && <MyCalendar key={currentMember.id} memberId={currentMember.id} availability={data.availability} onChange={changeAvailability} readOnly={isArchived} />}

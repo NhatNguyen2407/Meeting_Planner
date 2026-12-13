@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
   countFreePeople,
   groupAvailability,
@@ -10,7 +10,7 @@ import {
 } from './freeCount'
 import { ALL_DAY, nextStopStart, formatTime, parseDate, parseTime, recurrence } from './timeRanges'
 import { milestones, minorAmount, settle, yearReview } from '../components/Events'
-import type { BoardItem, GroupData } from './storage'
+import { storage, type BoardItem, type GroupData } from './storage'
 
 const date = '2026-12-09'
 const followingDate = '2026-12-10'
@@ -27,6 +27,30 @@ const afternoonBusy: AvailabilityRow = {
   end_time: '16:30',
   status: 'busy',
 }
+
+it('clears a forgotten profile across tabs and never copies another profile’s recovery code', () => {
+  const first = { id: crypto.randomUUID(), username: 'mai', key: 'a'.repeat(64) }
+  const next = { id: crypto.randomUUID(), username: 'nam', key: 'b'.repeat(64) }
+  const key = 'hangout-planner:profile:' + (storage.isLocal ? 'local' : 'supabase')
+  let stored: string | null = JSON.stringify(first)
+  vi.stubGlobal('localStorage', { getItem: () => stored })
+  vi.stubGlobal('window', new EventTarget())
+  const changed = vi.fn()
+  const stop = storage.watchProfile(changed)
+  try {
+    expect(storage.getProfileCode(first.id)).toBe(`${first.id}.${first.key}`)
+    stored = JSON.stringify(next)
+    expect(storage.getProfileCode(first.id)).toBeNull()
+    window.dispatchEvent(Object.assign(new Event('storage'), { key }))
+    expect(changed).toHaveBeenLastCalledWith({ id: next.id, username: 'nam' })
+    stored = null
+    window.dispatchEvent(Object.assign(new Event('storage'), { key: null }))
+    expect(changed).toHaveBeenLastCalledWith(null)
+  } finally {
+    stop()
+    vi.unstubAllGlobals()
+  }
+})
 
 describe('agenda suggestions', () => {
   it('starts after the latest finish even when stops overlap', () => {

@@ -71,12 +71,11 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 private val calendarStatuses = listOf(Status.Free, Status.Busy, Status.Unsure)
-private val allDay = TimeRange(0, 24 * 60)
 
 private enum class CalendarScope { All, Presets, Custom }
 
 private fun calendarScope(range: TimeRange): CalendarScope = when {
-    range == allDay -> CalendarScope.All
+    range == fullDayWindow -> CalendarScope.All
     presets.any { it.range == range } -> CalendarScope.Presets
     else -> CalendarScope.Custom
 }
@@ -84,15 +83,22 @@ private fun calendarScope(range: TimeRange): CalendarScope = when {
 private fun calendarBlockKey(row: RangeStatus): String =
     "${row.status.name}:${calendarScope(row.range).name}"
 
-private fun packRows(rows: List<RangeStatus>): ArrayList<String> =
-    ArrayList(rows.map { "${it.status.name}:${it.range.start}:${it.range.end}" })
+private fun packRows(rows: List<RangeStatus>) =
+    rows.map { "${it.status.name}:${it.range.start}:${it.range.end}" }
+
+private fun presetIds(rows: List<RangeStatus>) =
+    presets.filter { preset -> rows.any { it.range == preset.range } }.map { it.id }
+
+private fun customMinutes(rows: List<RangeStatus>) =
+    rows.filter { calendarScope(it.range) == CalendarScope.Custom }
+        .flatMap { listOf(it.range.start, it.range.end) }.ifEmpty { listOf(-1, -1) }
 
 private fun unpackRows(rows: List<String>): List<RangeStatus> = rows.map { saved ->
     val (status, start, end) = saved.split(':')
     RangeStatus(TimeRange(start.toInt(), end.toInt()), Status.valueOf(status))
 }
 
-private fun formatRange(range: TimeRange, lang: Lang): String = if (range == allDay) {
+private fun formatRange(range: TimeRange, lang: Lang): String = if (range == fullDayWindow) {
     lang.text("Cả ngày", "All day")
 } else {
     "${formatTime(range.start)}–${formatTime(range.end)}"
@@ -458,15 +464,9 @@ private fun AvailabilitySheet(
     var blockKey by rememberSaveable { mutableStateOf(firstRow?.let(::calendarBlockKey)) }
     var statusValue by rememberSaveable { mutableStateOf(firstRow?.status?.name ?: Status.Free.name) }
     var scopeValue by rememberSaveable { mutableStateOf(firstScope.name) }
-    var chosenPresets by rememberSaveable {
-        mutableStateOf(ArrayList(presets.filter { preset ->
-            initialRows.any { it.status == firstRow?.status && it.range == preset.range }
-        }.map { it.id }))
-    }
-    var customTimes by rememberSaveable {
-        mutableStateOf(ArrayList(initialRows.filter { it.status == firstRow?.status && calendarScope(it.range) == CalendarScope.Custom }
-            .flatMap { listOf(it.range.start, it.range.end) }.ifEmpty { listOf(-1, -1) }))
-    }
+    val initialSelection = remember(initialRows) { initialRows.filter { it.status == firstRow?.status } }
+    var chosenPresets by rememberSaveable { mutableStateOf(presetIds(initialSelection)) }
+    var customTimes by rememberSaveable { mutableStateOf(customMinutes(initialSelection)) }
     var active by rememberSaveable { mutableStateOf(true) }
     var touched by rememberSaveable { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
@@ -486,7 +486,7 @@ private fun AvailabilitySheet(
         val other = if (blockKey == null) stagedRows else stagedRows.filter { calendarBlockKey(it) != blockKey }
         if (!active || (skipPristine && blockKey == null && !touched)) return other
         val windows = when (scope) {
-            CalendarScope.All -> listOf(allDay)
+            CalendarScope.All -> listOf(fullDayWindow)
             CalendarScope.Presets -> presets.filter { it.id in chosenPresets }.map { it.range }
             CalendarScope.Custom -> {
                 val ranges = customTimes.chunked(2)
@@ -516,9 +516,8 @@ private fun AvailabilitySheet(
         val picked = rows.filter { calendarBlockKey(it) == nextKey }
         statusValue = picked.firstOrNull()?.status?.name ?: Status.Free.name
         scopeValue = picked.firstOrNull()?.let { calendarScope(it.range).name } ?: CalendarScope.All.name
-        chosenPresets = ArrayList(presets.filter { preset -> picked.any { it.range == preset.range } }.map { it.id })
-        customTimes = ArrayList(picked.filter { calendarScope(it.range) == CalendarScope.Custom }
-            .flatMap { listOf(it.range.start, it.range.end) }.ifEmpty { listOf(-1, -1) })
+        chosenPresets = presetIds(picked)
+        customTimes = customMinutes(picked)
         active = true
         touched = false
         error = null
@@ -623,9 +622,7 @@ private fun AvailabilitySheet(
                                         enabled = enabled,
                                         role = Role.Checkbox,
                                         onValueChange = {
-                                            chosenPresets = ArrayList(
-                                                if (it) chosenPresets + preset.id else chosenPresets - preset.id,
-                                            )
+                                            chosenPresets = if (it) chosenPresets + preset.id else chosenPresets - preset.id
                                             update()
                                         },
                                     ),
@@ -645,7 +642,7 @@ private fun AvailabilitySheet(
                                     Box(Modifier.weight(1f)) {
                                         if (enabled) {
                                             TimePicker(start.takeIf { it >= 0 }, lang.text("Bắt đầu", "Start"), {
-                                                customTimes = ArrayList(customTimes).apply { set(index * 2, it ?: -1) }
+                                                customTimes = customTimes.toMutableList().apply { set(index * 2, it ?: -1) }
                                                 update()
                                             })
                                         } else Text(start.takeIf { it >= 0 }?.let(::formatTime) ?: "—")
@@ -653,7 +650,7 @@ private fun AvailabilitySheet(
                                     Box(Modifier.weight(1f)) {
                                         if (enabled) {
                                             TimePicker(end.takeIf { it >= 0 }, lang.text("Kết thúc", "End"), {
-                                                customTimes = ArrayList(customTimes).apply { set(index * 2 + 1, it ?: -1) }
+                                                customTimes = customTimes.toMutableList().apply { set(index * 2 + 1, it ?: -1) }
                                                 update()
                                             }, allowEndOfDay = true)
                                         } else Text(end.takeIf { it >= 0 }?.let(::formatTime) ?: "—")
@@ -662,7 +659,7 @@ private fun AvailabilitySheet(
                                 if (customTimes.size > 2) {
                                     TextButton(
                                         onClick = {
-                                            customTimes = ArrayList(customTimes).apply {
+                                            customTimes = customTimes.toMutableList().apply {
                                                 removeAt(index * 2 + 1)
                                                 removeAt(index * 2)
                                             }
@@ -673,7 +670,7 @@ private fun AvailabilitySheet(
                                 }
                             }
                             OutlinedButton(
-                                onClick = { customTimes = ArrayList(customTimes + listOf(-1, -1)); update() },
+                                onClick = { customTimes = customTimes + listOf(-1, -1); update() },
                                 enabled = enabled,
                             ) { PlannerActionLabel(R.drawable.ic_add, lang.text("Thêm khung giờ", "Add time range")) }
                         }

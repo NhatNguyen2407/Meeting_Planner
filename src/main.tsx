@@ -1,4 +1,4 @@
-import { lazy, StrictMode, Suspense, useLayoutEffect, useState } from 'react'
+import { lazy, StrictMode, Suspense, useEffect, useLayoutEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Link, Route, Routes } from 'react-router-dom'
 import ThemeToggle from './components/ThemeToggle'
@@ -28,7 +28,8 @@ function LanguageToggle() {
 
 function App() {
   const { t } = useLanguage()
-  const [profile, setProfile] = useState<Profile | null>(() => storage.getProfile())
+  const [profile, setProfile] = useState<Profile | null>(storage.getProfile)
+  useEffect(() => storage.watchProfile(setProfile), [])
 
   return (
     <>
@@ -56,7 +57,7 @@ function App() {
           </div>
         </div>
       )}
-      <Routes>
+      <Routes key={profile?.id ?? 'guest'}>
         <Route path="/" element={<Home profile={profile} onProfile={setProfile} />} />
         <Route path="/g/:id" element={
           <Suspense fallback={<main id="main-content" className="shell py-10" role="status">{t('Đang mở nhóm…', 'Opening group…')}</main>}>

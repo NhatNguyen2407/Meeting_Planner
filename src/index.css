@@ -278,7 +278,6 @@
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0s !important; }
 }
 
-/* Keep each group's accent independent of device light/dark preferences. */
 [data-theme="jade"] { --accent: #186552; --accent-soft: #dcf4e9; }
 [data-theme="blue"] { --accent: #265797; --accent-soft: #e1edfc; }
 [data-theme="rose"] { --accent: #943d64; --accent-soft: #fce4ef; }
