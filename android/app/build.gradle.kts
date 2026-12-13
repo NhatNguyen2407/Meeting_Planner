@@ -24,11 +24,23 @@ android {
         applicationId = "com.hangoutplanner.android"
         minSdk = 26
         targetSdk = 36
-        versionCode = 3
-        versionName = "0.3.0"
+        versionCode = 4
+        versionName = "0.4.0"
 
         buildConfigField("String", "SUPABASE_URL", buildString("HANGOUT_SUPABASE_URL"))
         buildConfigField("String", "SUPABASE_PUBLISHABLE_KEY", buildString("HANGOUT_SUPABASE_PUBLISHABLE_KEY"))
+    }
+
+    // The upload key belongs to the publisher. CI may supply it without checking it into Git.
+    val storePath = providers.environmentVariable("HANGOUT_KEYSTORE_PATH").orNull
+    if (!storePath.isNullOrBlank()) {
+        val upload = signingConfigs.create("upload") {
+            storeFile = file(storePath)
+            storePassword = providers.environmentVariable("HANGOUT_STORE_PASSWORD").get()
+            keyAlias = providers.environmentVariable("HANGOUT_KEY_ALIAS").get()
+            keyPassword = providers.environmentVariable("HANGOUT_KEY_PASSWORD").get()
+        }
+        buildTypes.getByName("release").signingConfig = upload
     }
 
     buildFeatures {

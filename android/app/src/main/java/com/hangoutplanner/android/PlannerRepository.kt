@@ -40,6 +40,7 @@ class PlannerRepository(context: Context) {
     @Volatile private var active = readCredentials(ACTIVE_PROFILE)
     private var pendingGroup: PendingGroup? = null
     private var pendingEvent: PendingEvent? = null
+    private var pendingItem: Pair<String, String>? = null
 
     fun getProfile(): Profile? = active?.profile
 
@@ -50,6 +51,19 @@ class PlannerRepository(context: Context) {
             throw PlannerException(PlannerError.Storage)
         }
         active = null
+        pendingGroup = null
+        pendingEvent = null
+        pendingItem = null
+    }
+
+    suspend fun forgetProfile(delete: Boolean, typedUsername: String) = mutate {
+        val profile = requireProfile()
+        if (delete) {
+            if (typedUsername.trim() != "@" + profile.username) throw PlannerException(PlannerError.InvalidInput)
+            if (request("POST", "rpc/delete_profile", profile = profile, body = json("p_username" to profile.username)) != true)
+                throw PlannerException(PlannerError.Server)
+        }
+        clearProfile()
     }
 
     suspend fun registerProfile(username: String): Profile = mutate {
@@ -235,6 +249,37 @@ class PlannerRepository(context: Context) {
             prefer = "resolution=merge-duplicates",
         )
         result
+    }
+
+    private fun groupTool(group: String, action: String, payload: JSONObject) = request(
+        "POST", "rpc/group_tools", validId(group), requireProfile(), json("p_action" to action, "p_data" to payload)
+    ).asObject()
+
+    suspend fun getBoard(group: String) = io { groupTool(group, "read", JSONObject()).toBoard() }
+
+    suspend fun photo(group: String, id: String): ByteArray = io {
+        val result = groupTool(group, "photo", json("id" to validId(id))).getString("jpeg")
+        if (result.length > 200000) throw PlannerException(PlannerError.InvalidInput)
+        Base64.decode(result, Base64.DEFAULT)
+    }
+
+    suspend fun updateBoard(group: String, action: String, payload: JSONObject): Pair<GroupBoard, String?> = mutate {
+        // A retry after a lost response must keep the same bill or itinerary ID.
+        if (action == "add" && !payload.has("id")) {
+            val key = group + requireProfile().id + payload.toString()
+            val id = pendingItem?.takeIf { it.first == key }?.second ?: UUID.randomUUID().toString()
+            pendingItem = key to id
+            payload.put("id", id)
+        }
+        val link = if (action == "feed") {
+            val token = randomKey()
+            payload.put("token", token)
+            BuildConfig.SUPABASE_URL.trimEnd('/') + "/rest/v1/rpc/planner_calendar?access=" +
+                token + "&apikey=" + BuildConfig.SUPABASE_PUBLISHABLE_KEY.trim()
+        } else null
+        val result = groupTool(group, action, payload).toBoard()
+        if (action == "add") pendingItem = null
+        result to link
     }
 
     private fun loadGroup(group: String, credentials: Credentials?): GroupData? {
@@ -467,6 +512,28 @@ class PlannerRepository(context: Context) {
             return if (rows.length() == 0) null else rows.getJSONObject(0)
         }
         fun JSONArray.records() = List(length()) { getJSONObject(it) }
+        fun JSONArray.strings() = List(length()) { getString(it) }
+        fun JSONArray.numbers() = List(length()) { getInt(it) }
+        fun JSONObject.toBoard() = GroupBoard(
+            getString("level"), getString("theme"), getBoolean("feed"), getBoolean("private_schedule"),
+            getJSONArray("members").records().map { member ->
+                BoardMember(member.getString("id"), member.nullable("free_until")?.let(::boardTime), member.getBoolean("recap"))
+            },
+            getJSONArray("items").records().map { item ->
+                val details = item.getJSONObject("details")
+                GroupItem(
+                    item.getString("id"), item.getString("kind"), item.getString("title"), item.getString("owner_id"),
+                    doneAt = item.nullable("done_at")?.let(::boardTime),
+                    options = details.optJSONArray("options")?.strings().orEmpty(), voters = item.getInt("voters"),
+                    mine = item.optJSONArray("mine")?.numbers(), counts = item.getJSONArray("counts").numbers(),
+                    cost = details.optInt("cost", 1), mapLink = safeMapLink(details.nullable("map")),
+                    photo = item.getBoolean("photo"), eventId = item.nullable("event_id"),
+                    eventIds = details.optJSONArray("event_ids")?.strings().orEmpty(),
+                    currency = details.nullable("currency"), amount = details.optLong("amount"),
+                    people = details.optJSONArray("people")?.strings().orEmpty(),
+                )
+            },
+        )
         fun JSONObject.nullable(key: String): String? = if (isNull(key)) null else getString(key)
         fun JSONObject.toProfile() = Profile(getString("id"), getString("username"))
         fun JSONObject.toGroup() = PlannerGroup(getString("id"), getString("name"), nullable("creator_profile_id"), nullable("archived_at"))

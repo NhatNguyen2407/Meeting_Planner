@@ -13,6 +13,7 @@ import kotlinx.coroutines.launch
 import java.net.URI
 import java.time.LocalDate
 import java.util.Locale
+import org.json.JSONObject
 
 private val uuidPattern = Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 private const val webHost = "hangout-planner-sand.vercel.app"
@@ -53,6 +54,7 @@ class PlannerViewModel(application: Application) : AndroidViewModel(application)
     private val initialProfile = runCatching { repository.getProfile() }
     private var homeJob: Job? = null
     private var groupJob: Job? = null
+    private var boardJob: Job? = null
 
     var lang by mutableStateOf(if (preferences.getString("locale", null) == "En") Lang.En else Lang.Vi)
         private set
@@ -73,6 +75,10 @@ class PlannerViewModel(application: Application) : AndroidViewModel(application)
     var groupLoading by mutableStateOf(false)
         private set
     var groupError by mutableStateOf<Throwable?>(null)
+        private set
+    var board by mutableStateOf<GroupBoard?>(null)
+        private set
+    var boardError by mutableStateOf<Throwable?>(null)
         private set
     var writing by mutableStateOf(false)
         private set
@@ -100,6 +106,7 @@ class PlannerViewModel(application: Application) : AndroidViewModel(application)
     fun openGroup(id: String, eventId: String? = null) {
         if (activeId != id) {
             groupJob?.cancel()
+            clearBoard()
             data = null
             activeId = id
         }
@@ -111,6 +118,7 @@ class PlannerViewModel(application: Application) : AndroidViewModel(application)
 
     fun goHome() {
         groupJob?.cancel()
+        clearBoard()
         activeId = null
         data = null
         groupError = null
@@ -123,13 +131,18 @@ class PlannerViewModel(application: Application) : AndroidViewModel(application)
     fun selectTab(value: GroupTab) {
         linkedEventId = null
         tab = value
+        if (value == GroupTab.Overview && !writing) refreshBoard()
+    }
+
+    fun draftEvent(input: EventInput) {
+        eventDraft = input
+        selectTab(GroupTab.Events)
     }
 
     fun planEvent(date: LocalDate, window: TimeRange) {
         val start = if (window == TimeRange(0, 1440)) 1080 else window.start
         val end = window.end.takeUnless { window == TimeRange(0, 1440) }
-        eventDraft = EventInput("", date, start, end, "", null, "")
-        selectTab(GroupTab.Events)
+        draftEvent(EventInput("", date, start, end, "", null, ""))
     }
 
     fun consumeDraft() {
@@ -166,7 +179,10 @@ class PlannerViewModel(application: Application) : AndroidViewModel(application)
         groupLoading = true
         groupJob = viewModelScope.launch {
             try {
-                data = repository.getGroup(id)
+                val group = repository.getGroup(id)
+                if (id != activeId) return@launch
+                data = group
+                refreshBoard()
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
@@ -179,6 +195,59 @@ class PlannerViewModel(application: Application) : AndroidViewModel(application)
 
     fun getProfileCode(): String? = repository.getProfileCode()
 
+    private fun clearBoard() {
+        boardJob?.cancel()
+        board = null
+        boardError = null
+    }
+
+    fun refreshBoard() {
+        val id = activeId ?: return
+        val user = profile?.id
+        if (user == null || data?.members?.none { it.profileId == user } != false) {
+            clearBoard()
+            return
+        }
+        boardJob?.cancel()
+        boardJob = viewModelScope.launch {
+            try {
+                val result = repository.getBoard(id)
+                if (id == activeId && user == profile?.id) {
+                    board = result
+                    boardError = null
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                boardError = error
+            }
+        }
+    }
+
+    suspend fun updateBoard(id: String, action: String, payload: JSONObject): String? = write {
+        if (id != activeId) throw PlannerException(PlannerError.NotFound)
+        boardJob?.cancel()
+        val (result, link) = repository.updateBoard(id, action, payload)
+        if (id == activeId) {
+            board = result
+            boardError = null
+            if (payload.has("events")) refreshGroup()
+        }
+        link
+    }
+
+    suspend fun photo(groupId: String, itemId: String) = repository.photo(groupId, itemId)
+
+    suspend fun forgetProfile(delete: Boolean, username: String) = write {
+        repository.forgetProfile(delete, username)
+        homeJob?.cancel()
+        profile = null
+        groups = emptyList()
+        homeLoading = false
+        homeError = null
+        goHome()
+    }
+
     suspend fun register(username: String) = write {
         val registered = repository.registerProfile(username)
         updateProfile(registered)
@@ -190,6 +259,8 @@ class PlannerViewModel(application: Application) : AndroidViewModel(application)
     }
 
     private fun updateProfile(value: Profile) {
+        clearBoard()
+        data = null
         profile = value
         groups = emptyList()
         homeError = null
@@ -207,11 +278,13 @@ class PlannerViewModel(application: Application) : AndroidViewModel(application)
         editGroup(groupId) { group ->
             group.copy(members = group.members.filterNot { it.id == joined.id } + joined)
         }
+        refreshGroup()
     }
 
     suspend fun setArchived(id: String, archived: Boolean) = write {
         val group = repository.setGroupArchived(id, archived)
         editGroup(id) { it.copy(group = group) }
+        if (id == activeId) refreshBoard()
     }
 
     suspend fun saveAvailability(

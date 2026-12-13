@@ -96,7 +96,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         if (savedInstanceState == null || model.activeId == null) acceptInvite(intent)
         setContent {
-            PlannerTheme(model.theme) {
+            PlannerTheme(model.theme, model.board?.theme) {
                 val lightBars = MaterialTheme.colorScheme.surface.luminance() > 0.5f
                 SideEffect {
                     val insets = WindowCompat.getInsetsController(window, window.decorView)
@@ -297,7 +297,7 @@ private fun PlannerApp(model: PlannerViewModel) {
                                     model.saveAvailability(groupId, id, dates, ranges)
                                 }
                             }
-                            GroupTab.Overview -> OverviewScreen(data, lang, canPlan, model::planEvent)
+                            GroupTab.Overview -> GroupOverview(model, data, member, canPlan)
                             GroupTab.Events -> EventsScreen(
                                 data = data, member = member, lang = lang, busy = model.writing,
                                 linkedEventId = model.linkedEventId,
@@ -474,6 +474,11 @@ private fun RetryPanel(error: Throwable, lang: Lang, onRetry: () -> Unit) {
 @Composable
 private fun SettingsDialog(model: PlannerViewModel, onClose: () -> Unit, onProfile: () -> Unit, onCode: () -> Unit) {
     val lang = model.lang
+    var privacy by rememberSaveable { mutableStateOf(false) }
+    if (privacy) {
+        PrivacyDialog(model, onClose) { privacy = false }
+        return
+    }
     AlertDialog(
         onDismissRequest = onClose, title = { Text(lang.text("Cài đặt", "Settings")) },
         text = {
@@ -505,9 +510,77 @@ private fun SettingsDialog(model: PlannerViewModel, onClose: () -> Unit, onProfi
                     Text(if (model.profile == null) lang.text("Tạo hoặc khôi phục hồ sơ", "Create or recover profile")
                     else lang.text("Dùng hồ sơ khác", "Use another profile"))
                 }
+                TextButton(onClick = { privacy = true }) {
+                    PlannerActionLabel(R.drawable.ic_key, lang.text("Dữ liệu và quyền riêng tư", "Data & privacy"))
+                }
             }
         },
         confirmButton = { TextButton(onClick = onClose) { Text(lang.text("Xong", "Done")) } },
+    )
+}
+
+@Composable
+private fun PrivacyDialog(model: PlannerViewModel, onClose: () -> Unit, back: () -> Unit) {
+    val lang = model.lang
+    val profile = model.profile
+    val scope = rememberCoroutineScope()
+    var username by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf<Exception?>(null) }
+    var action by rememberSaveable { mutableStateOf("") }
+    val delete = action == "delete"
+    val handle = "@" + profile?.username.orEmpty()
+    fun finish() {
+        scope.launch {
+            try {
+                model.forgetProfile(delete, username)
+                onClose()
+            } catch (cancelled: CancellationException) { throw cancelled }
+            catch (exc: Exception) { error = exc }
+        }
+    }
+    AlertDialog(
+        onDismissRequest = { if (!model.writing) back() },
+        title = { Text(lang.text("Dữ liệu và quyền riêng tư", "Data & privacy")) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(lang.text(
+                    "Hồ sơ và kế hoạch được lưu trên Supabase. Ai có liên kết đều có thể xem và tham gia nhóm. Chỉ thành viên thấy kỷ niệm, chi phí và bình chọn. Chỉ bạn thấy lựa chọn riêng của mình.",
+                    "Supabase stores profiles and plans. Anyone with an invite can view and join the group. Only members see memories, expenses and polls. Your individual match picks stay private."
+                ))
+                Text(lang.text(
+                    "Giữ kín mã khôi phục và liên kết lịch. Trong Công cụ nhóm, bạn có thể ẩn lịch rảnh với khách hoặc hủy liên kết lịch.",
+                    "Keep recovery codes and calendar links private. In Group tools you can hide availability from guests and revoke a calendar link."
+                ))
+                if (profile != null && action.isEmpty()) {
+                    TextButton(onClick = { action = "forget" }) {
+                        Text(lang.text("Quên hồ sơ trên thiết bị", "Forget profile on this device"))
+                    }
+                    TextButton(onClick = { action = "delete" }) {
+                        Text(lang.text("Xóa hồ sơ", "Delete profile"), color = MaterialTheme.colorScheme.error)
+                    }
+                } else if (profile != null && delete) {
+                    Text(lang.text(
+                        "Xóa vĩnh viễn hồ sơ, lịch rảnh, phản hồi và nội dung cá nhân. Nhóm và cuộc hẹn chung vẫn còn.",
+                        "Permanently remove your profile, availability, responses and personal contributions. Shared groups and events remain."
+                    ))
+                    OutlinedTextField(username, { username = it }, singleLine = true, label = { Text(lang.text("Nhập ", "Type ") + handle) })
+                } else if (profile != null) {
+                    Text(lang.text("Hãy lưu mã khôi phục trước. Bạn cần mã để đăng nhập lại.", "Save your recovery code first. You will need it to return."))
+                }
+                error?.let { Text(errorText(it, lang), color = MaterialTheme.colorScheme.error) }
+            }
+        },
+        dismissButton = {
+            if (action.isNotEmpty()) TextButton(enabled = !model.writing, onClick = { action = ""; username = ""; error = null }) {
+                Text(lang.text("Hủy", "Cancel"))
+            }
+        },
+        confirmButton = {
+            if (profile == null || action.isEmpty()) TextButton(onClick = back) { Text(lang.text("Quay lại", "Back")) }
+            else TextButton(enabled = !model.writing && (!delete || username.trim() == handle), onClick = ::finish) {
+                Text(if (delete) lang.text("Xóa vĩnh viễn", "Delete permanently") else lang.text("Quên hồ sơ", "Forget profile"))
+            }
+        },
     )
 }
 

@@ -112,13 +112,26 @@ private val nightColors = darkColorScheme(
 )
 
 @Composable
-fun PlannerTheme(mode: ThemeMode, content: @Composable () -> Unit) {
+fun PlannerTheme(mode: ThemeMode, accent: String? = null, content: @Composable () -> Unit) {
     val dark = when (mode) {
         ThemeMode.System -> isSystemInDarkTheme()
         ThemeMode.Dark -> true
         ThemeMode.Light -> false
     }
-    MaterialTheme(colorScheme = if (dark) nightColors else dayColors, content = content)
+    val base = if (dark) nightColors else dayColors
+    val tone = when (accent) {
+        "jade" -> if (dark) Color(0xff92d9c3) else Color(0xff236b5c)
+        "blue" -> if (dark) Color(0xffa5c9f9) else Color(0xff255995)
+        "rose" -> if (dark) Color(0xfff1b0c4) else Color(0xff9d4666)
+        "clay" -> if (dark) Color(0xfff6bd9f) else Color(0xff954c2e)
+        else -> base.primary
+    }
+    val container = androidx.compose.ui.graphics.lerp(base.surface, tone, if (dark) .2f else .12f)
+    val scheme = if (tone == base.primary) base else base.copy(
+        primary = tone, surfaceTint = tone, secondary = tone, primaryContainer = container,
+        secondaryContainer = container, onPrimaryContainer = base.onSurface, onSecondaryContainer = base.onSurface,
+    )
+    MaterialTheme(colorScheme = scheme, content = content)
 }
 
 @Composable

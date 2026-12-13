@@ -1,6 +1,8 @@
 package com.hangoutplanner.android
 
 import java.time.LocalDate
+import java.time.LocalDateTime
+import kotlin.math.abs
 
 internal val fullDayWindow = TimeRange(0, 1440)
 internal val timelineWindow = TimeRange(360, 1440)
@@ -74,4 +76,49 @@ internal fun availabilityTimeline(
         }
     }
     return segments
+}
+
+internal data class Slot(val date: LocalDate, val range: TimeRange, val count: Int)
+
+// Count each member once per valid start via two boundaries, then scan the day once.
+internal fun suggestSlots(
+    rows: List<Availability>,
+    duration: Int,
+    now: LocalDateTime,
+    events: List<HangoutEvent> = emptyList(),
+    preferred: Int = 1080,
+): List<Slot> {
+    if (duration !in 1..1440) return emptyList()
+    val today = now.toLocalDate()
+    val horizon = today..today.plusDays(30)
+    val booked = events.groupBy { it.input.date }
+    val days = rows.filter { it.date in horizon }.groupBy { it.date }
+    return days.mapNotNull { (date, day) ->
+        val delta = IntArray(97)
+        for (member in day.groupBy { it.memberId }.values) {
+            for ((range, status) in availabilityTimeline(member, fullDayWindow)) {
+                if (status != Status.Free || range.end - range.start < duration) continue
+                val first = (range.start + 14) / 15
+                val last = (range.end - duration) / 15
+                if (first <= last) { delta[first]++; delta[last + 1]-- }
+            }
+        }
+        var count = 0
+        var best = 0
+        var minute = 0
+        val previousEnd = booked[date.minusDays(1)]?.maxOfOrNull { it.input.plannedEnd } ?: 0
+        val earliest = maxOf(previousEnd - 1440, if (date == today) now.hour * 60 + now.minute + 1 else 0)
+        for (i in 0..(1440 - duration) / 15) {
+            count += delta[i]
+            val time = i * 15
+            if (count == 0 || time < earliest || booked[date].orEmpty().any { (_, e) ->
+                time < e.plannedEnd && time + duration > e.start
+            }) continue
+            if (count > best || count == best && abs(time - preferred) < abs(minute - preferred)) {
+                best = count
+                minute = time
+            }
+        }
+        if (best > 0) Slot(date, TimeRange(minute, minute + duration), best) else null
+    }.sortedWith(compareByDescending<Slot> { it.count }.thenBy { it.date }).take(3)
 }
