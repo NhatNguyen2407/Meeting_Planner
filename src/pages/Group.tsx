@@ -2,13 +2,89 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import Events, { type EventPlan } from '../components/Events'
 import MyCalendar from '../components/MyCalendar'
-import Overview from '../components/Overview'
+import Overview, { GroupTools } from '../components/Overview'
 import WhoAreYou, { MemberAvatar, ProfileSetup } from '../components/WhoAreYou'
 import { storage, uuidPattern, type Availability, type EventInput, type GroupData, type Profile, type RSVP } from '../lib/storage'
 import type { TimeRange } from '../lib/timeRanges'
+import type { Board, ToolAction } from '../lib/storage'
 import { useLanguage } from '../lib/theme'
 
 type Tab = 'calendar' | 'overview' | 'events'
+
+function useBoard(id: string, person: string | undefined, visible: boolean) {
+  const [board, setBoard] = useState<Board>()
+  const [working, setWorking] = useState(false)
+  const [error, setError] = useState<'load' | 'save' | null>(null)
+  const request = useRef(0)
+  const saving = useRef(false)
+  const reading = useRef(false)
+  const retry = useRef<{signature: string; id: string} | undefined>(undefined)
+  const refresh = useCallback(async () => {
+    if (!person || saving.current || reading.current || document.hidden) return
+    reading.current = true
+    const version = ++request.current
+    try {
+      const result = await storage.tools(id)
+      if (version === request.current) {
+        setBoard(result)
+        setError((last) => last === 'load' ? null : last)
+      }
+    } catch {
+      if (version === request.current) setError('load')
+    } finally {
+      if (version === request.current) reading.current = false
+    }
+  }, [id, person])
+
+  useEffect(() => {
+    setBoard(undefined)
+    setError(null)
+    retry.current = undefined
+    void refresh()
+    return () => { request.current++; reading.current = false }
+  }, [refresh])
+  useEffect(() => {
+    if (!person || !visible) return
+    void refresh()
+    const timer = window.setInterval(refresh, 45000)
+    window.addEventListener('focus', refresh)
+    document.addEventListener('visibilitychange', refresh)
+    return () => {
+      window.clearInterval(timer)
+      window.removeEventListener('focus', refresh)
+      document.removeEventListener('visibilitychange', refresh)
+    }
+  }, [visible, refresh, person])
+
+  async function send(cmd: ToolAction | { action: 'subscribe' }): Promise<string | boolean> {
+    if (!person || saving.current) return false
+    saving.current = true
+    reading.current = false
+    setWorking(true)
+    setError(null)
+    const version = ++request.current
+    try {
+      // Reuse the same item ID after a timeout. A lost response must not duplicate a bill.
+      if (cmd.action === 'add' && !cmd.id) {
+        const signature = JSON.stringify(cmd)
+        if (retry.current?.signature !== signature) retry.current = {signature, id: crypto.randomUUID()}
+        cmd = { ...cmd, id: retry.current.id }
+      }
+      const result = cmd.action === 'subscribe' ? await storage.calendarFeed(id) : { board: await storage.tools(id, cmd), url: null }
+      if (version !== request.current) return false
+      if (cmd.action === 'add') retry.current = undefined
+      setBoard(result.board)
+      return result.url ?? true
+    } catch {
+      if (version === request.current) setError('save')
+      return false
+    } finally {
+      saving.current = false
+      setWorking(false)
+    }
+  }
+  return { board, send, error, working, refresh }
+}
 type ProfileProps = {
   profile: Profile | null
   onProfile: (profile: Profile) => void
@@ -52,6 +128,8 @@ function GroupWorkspace({ id, profile, onProfile }: ProfileProps & { id: string 
   const availabilityWrites = useRef(Promise.resolve())
   const manualLink = useRef<HTMLInputElement>(null)
   const profileId = profile?.id
+  const currentMember = profileId ? data?.members.find((person) => person.profile_id === profileId) : undefined
+  const tools = useBoard(id, currentMember?.id, tab === 'overview' && !linkedEventId)
 
   const load = useCallback(async (showError = false) => {
     if (writing.current > 0) return
@@ -153,7 +231,6 @@ function GroupWorkspace({ id, profile, onProfile }: ProfileProps & { id: string 
     )
   }
 
-  const currentMember = profileId ? data.members.find((person) => person.profile_id === profileId) : undefined
   const memberCount = data.members.length
   const isArchived = Boolean(data.group.archived_at)
   const canArchive = Boolean(profileId && (currentMember || data.group.creator_profile_id === profileId))
@@ -213,7 +290,7 @@ function GroupWorkspace({ id, profile, onProfile }: ProfileProps & { id: string 
 
   return (
     <>
-      <main id="main-content" tabIndex={-1} className="shell group-main">
+      <main id="main-content" tabIndex={-1} className="shell group-main" data-theme={tools.board?.theme}>
         <div className="group-heading relative">
           <div className={`min-w-0 ${canArchive && !isArchived ? 'pr-12' : ''}`}>
             <h1 className="group-title">{data.group.name}</h1>
@@ -273,7 +350,7 @@ function GroupWorkspace({ id, profile, onProfile }: ProfileProps & { id: string 
         )}
         {copyState === 'manual' && <label className="mb-4 block text-sm font-semibold">{t('Sao chép địa chỉ liên kết mời', 'Copy this invite link')}<input className="field mt-2 block w-full" ref={manualLink} value={inviteLink} readOnly /></label>}
         {showEvents && (
-          <Events events={data.events} members={data.members} rsvps={data.rsvps} memberId={currentMember?.id ?? ''}
+          <Events events={data.events} members={data.members} rsvps={data.rsvps} availability={data.availability} memberId={currentMember?.id ?? ''}
             linkedEventId={linkedEventId} onShowAgenda={() => openTab('events')}
             plan={plan} onPlanConsumed={() => setPlan(null)} onSave={saveEvent} onDelete={deleteEvent}
             onRsvp={setRsvp} readOnly={isArchived || !currentMember} joining={!showWorkspace} />
@@ -285,12 +362,19 @@ function GroupWorkspace({ id, profile, onProfile }: ProfileProps & { id: string 
         ) : (
           <>
             {visibleTab === 'calendar' && currentMember && <MyCalendar key={currentMember.id} memberId={currentMember.id} availability={data.availability} onChange={changeAvailability} readOnly={isArchived} />}
-            {visibleTab === 'overview' && <Overview members={data.members} availability={data.availability} onPlan={isArchived ? undefined : planHangout} />}
+            {visibleTab === 'overview' && (
+              <GroupTools key={currentMember?.id} group={data} me={currentMember?.id} {...tools}
+                refresh={() => { void load(); void tools.refresh() }}
+                onPlan={(input) => { setPlan(input); openTab('events') }}
+                onAgenda={() => openTab('events')}>
+                <Overview members={data.members} availability={data.availability} onPlan={isArchived ? undefined : planHangout} />
+              </GroupTools>
+            )}
           </>
         )}
       </main>
       {showWorkspace && (
-        <nav className="bottom-nav" aria-label={t('Điều hướng nhóm', 'Group navigation')}>
+        <nav className="bottom-nav" data-theme={tools.board?.theme} aria-label={t('Điều hướng nhóm', 'Group navigation')}>
           <div className={`bottom-nav-inner${currentMember ? '' : ' two-tabs'}`}>
             {tabs.filter(({ id: next }) => currentMember || next !== 'calendar').map(({ id: next, vi, en }) => (
               <button type="button" key={next} className="nav-button" aria-pressed={visibleTab === next} onClick={() => openTab(next)}>

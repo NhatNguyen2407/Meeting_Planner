@@ -1,4 +1,4 @@
-import { ALL_DAY, isValidRange, mergeRanges, rangesOverlap, type TimeRange } from './timeRanges'
+import { ALL_DAY, bookedTimes, formatDate, formatTime, isValidRange, mergeRanges, parseTime, rangesOverlap, type TimeRange } from './timeRanges'
 
 export type AvailabilityStatus = 'free' | 'busy' | 'unsure'
 export type ResolvedStatus = AvailabilityStatus | 'unknown'
@@ -14,15 +14,20 @@ interface TimelineSegment extends TimeRange {
 }
 
 function resolveWindow(rows: readonly AvailabilityRow[], window: TimeRange): ResolvedStatus {
-  const overlapping = rows.filter((row) => rangesOverlap(row, window))
-  if (overlapping.some((row) => row.status === 'busy')) return 'busy'
-
-  const free = mergeRanges(overlapping.filter((row) => row.status === 'free'))
-  if (free.some((range) => range.start_time <= window.start_time && range.end_time >= window.end_time)) {
-    return 'free'
+  if (!isValidRange(window)) return 'unknown'
+  let covered = false, unsure = false
+  const partial: TimeRange[] = []
+  for (const row of rows) {
+    if (row.end_time <= window.start_time || row.start_time >= window.end_time || !isValidRange(row)) continue
+    if (row.status === 'busy') return 'busy'
+    if (row.status === 'unsure') unsure = true
+    if (row.status !== 'free' || covered) continue
+    if (row.start_time <= window.start_time && row.end_time >= window.end_time) covered = true
+    else partial.push(row)
   }
-
-  return overlapping.some((row) => row.status === 'unsure') ? 'unsure' : 'unknown'
+  if (covered || (partial.length > 1 && mergeRanges(partial).some((r) =>
+    r.start_time <= window.start_time && r.end_time >= window.end_time))) return 'free'
+  return unsure ? 'unsure' : 'unknown'
 }
 
 export function resolveMemberStatus(
@@ -73,8 +78,19 @@ export function countFreePeople(
   date: string,
   window: TimeRange = ALL_DAY,
 ): number {
-  const dayRows = rows.filter((row) => row.date === date)
-  return memberIds.filter((memberId) => resolveMemberStatus(dayRows, memberId, date, window) === 'free').length
+  const byMember = new Map<string, AvailabilityRow[]>()
+  for (const row of rows) {
+    if (row.date !== date) continue
+    const spans = byMember.get(row.member_id) ?? []
+    spans.push(row)
+    byMember.set(row.member_id, spans)
+  }
+  let count = 0
+  for (const id of memberIds) {
+    const spans = byMember.get(id)
+    if (spans && resolveWindow(spans, window) === 'free') count++
+  }
+  return count
 }
 
 export function rankBestDays(
@@ -101,4 +117,55 @@ export function rankBestDays(
     }))
     .filter(({ freeCount }) => freeCount >= minPeople)
     .sort((left, right) => right.freeCount - left.freeCount || left.date.localeCompare(right.date))
+}
+
+export type Slot = TimeRange & { date: string; count: number }
+
+// Each continuous free interval contributes two boundaries instead of 96 separate availability checks.
+export function suggestSlots(
+  rows: readonly AvailabilityRow[], duration: number, now: Date,
+  booked: readonly { date: string; start_time: string; end_time: string | null }[] = [],
+  preferred = 1080,
+): Slot[] {
+  if (!Number.isInteger(duration) || duration < 1 || duration > 1440) return []
+  const start = formatDate(now)
+  const last = new Date(now)
+  last.setDate(last.getDate() + 30)
+  const end = formatDate(last)
+  const days = new Map<string, Map<string, AvailabilityRow[]>>()
+  const bookings = bookedTimes(booked)
+  for (const row of rows) {
+    if (row.date < start || row.date > end) continue
+    const members = days.get(row.date) ?? new Map<string, AvailabilityRow[]>()
+    const spans = members.get(row.member_id) ?? []
+    spans.push(row)
+    members.set(row.member_id, spans)
+    days.set(row.date, members)
+  }
+  const result: Slot[] = []
+  for (const [date, members] of days) {
+    const delta = new Int32Array(97)
+    for (const [member, spans] of members) {
+      for (const span of resolveMemberTimeline(spans, member, date, ALL_DAY)) {
+        if (span.status !== 'free') continue
+        const from = Math.ceil(parseTime(span.start_time) / 15)
+        const to = Math.floor((parseTime(span.end_time) - duration) / 15)
+        if (from <= to) { delta[from]++; delta[to + 1]-- }
+      }
+    }
+    const dayEvents = bookings.get(date) ?? []
+    const earliest = date === start ? now.getHours() * 60 + now.getMinutes() + 1 : 0
+    let count = 0, best = 0, minute = 0
+    for (let i = 0; i * 15 + duration <= 1440; i++) {
+      count += delta[i]
+      const time = i * 15
+      if (time < earliest || !count || dayEvents.some((e) => time < e.to && time + duration > e.from)) continue
+      if (count > best || (count === best && Math.abs(time - preferred) < Math.abs(minute - preferred))) {
+        best = count
+        minute = time
+      }
+    }
+    if (best) result.push({ date, count: best, start_time: formatTime(minute), end_time: formatTime(minute + duration) })
+  }
+  return result.sort((a, b) => b.count - a.count || a.date.localeCompare(b.date)).slice(0, 3)
 }

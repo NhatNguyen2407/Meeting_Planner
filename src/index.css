@@ -277,3 +277,41 @@
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0s !important; }
 }
+
+/* Keep each group's accent independent of device light/dark preferences. */
+[data-theme="jade"] { --accent: #186552; --accent-soft: #dcf4e9; }
+[data-theme="blue"] { --accent: #265797; --accent-soft: #e1edfc; }
+[data-theme="rose"] { --accent: #943d64; --accent-soft: #fce4ef; }
+[data-theme="clay"] { --accent: #904328; --accent-soft: #ffe8d9; }
+.dark [data-theme="jade"] { --accent: #8edabf; --accent-soft: #223f38; }
+.dark [data-theme="blue"] { --accent: #a9ccff; --accent-soft: #213757; }
+.dark [data-theme="rose"] { --accent: #ffbad7; --accent-soft: #51293e; }
+.dark [data-theme="clay"] { --accent: #ffc39f; --accent-soft: #492d24; }
+@layer components {
+  .tools { min-width: 0; margin-inline: auto; max-width: 43rem; overflow-wrap: anywhere; }
+  .tool-row { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+  .tool-row.between { justify-content: space-between; }
+  .tool-stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: .85rem; }
+  .tool-section { min-width: 0; padding: clamp(.9rem, 3vw, 1.35rem); }
+  .tools .field { min-width: 0; width: 100%; max-width: 100%; min-height: 2.875rem; }
+  .tools label { min-width: 0; font-size: .875rem; font-weight: 550; }
+  .tools label .field { margin-top: .35rem; font-weight: 400; }
+  .tools input[type="checkbox"] { width: 1.2rem; height: 1.2rem; accent-color: var(--accent); }
+  .tool-link { color: var(--accent); min-height: 2.75rem; display: inline-flex; align-items: center; gap: .5rem; font-size: .9rem; font-weight: 600; text-align: start; }
+  .tool-link:disabled { opacity: .55; }
+  .tool-link:hover { text-decoration: underline; text-underline-offset: .2em; }
+  .tool-list { display: grid; overflow: hidden; gap: 1px; background: var(--line); }
+  .tool-list button { display: flex; gap: .875rem; width: 100%; align-items: center; min-height: 3.75rem; text-align: start; padding: .8rem 1rem; background: var(--surface); }
+  .tool-list button:hover { background: var(--surface-soft); }
+  .tool-list .tool-icon { color: var(--accent); }
+  .tool-icon { width: 1.3rem; height: 1.3rem; flex: none; }
+  .tool-choice { min-height: 2.8rem; display: flex; gap: .7rem; align-items: center; }
+  .tool-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%),1fr)); gap: .8rem; }
+  .tool-note { color: var(--muted); font-size: .9rem; line-height: 1.55; }
+  .tool-back { display: inline-flex; align-items: center; justify-content: center; width: 2.75rem; height: 2.75rem; border-radius: 50%; background: var(--surface-soft); color: var(--accent); }
+  .tool-pill { padding: .22rem .625rem; color: var(--accent); background: var(--accent-soft); border-radius: 2rem; font-size: .8rem; font-weight: 600; }
+  .tool-match { display: grid; justify-items: center; align-content: center; gap: 1rem; min-height: 13rem; border-radius: 1rem; background: var(--accent-soft); color: var(--accent); text-align: center; touch-action: pan-y; user-select: none; padding: 1rem; }
+  .tool-match h4 { font-size: clamp(1.5rem, 5vw, 2rem); font-weight: 600; letter-spacing: -.025em; }
+  button.tool-choice { width: 100%; text-align: left; border: 1px solid var(--control-line); border-radius: .7rem; justify-content: space-between; padding: .65rem .9rem; }
+  button.tool-choice[aria-pressed=true] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+}

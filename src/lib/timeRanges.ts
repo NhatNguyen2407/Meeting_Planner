@@ -12,9 +12,10 @@ export const PRESETS = [
   { id: 'night', label: 'Đêm', labelEn: 'Night', start_time: '21:00', end_time: '24:00' },
 ] as const
 
+const clockTime = /^(?:(?:[01]\d|2[0-3]):[0-5]\d|24:00)$/
+
 export function parseTime(time: string): number {
-  if (time === '24:00') return 1440
-  if (!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time)) return NaN
+  if (!clockTime.test(time)) return NaN
 
   return Number(time.slice(0, 2)) * 60 + Number(time.slice(3))
 }
@@ -26,7 +27,26 @@ export function formatTime(minutes: number): string {
 }
 
 export function isValidRange({ start_time, end_time }: TimeRange): boolean {
-  return parseTime(start_time) < parseTime(end_time)
+  return start_time < end_time && clockTime.test(start_time) && clockTime.test(end_time)
+}
+
+type Booking = { date: string; start_time: string; end_time: string | null }
+
+// An open-ended 23:45 plan also reserves the first 45 minutes of the next day.
+export function bookedTimes(events: readonly Booking[]) {
+  const days = new Map<string, { from: number; to: number }[]>()
+  function add(date: string, from: number, to: number) {
+    const spans = days.get(date) ?? []
+    spans.push({ from, to })
+    days.set(date, spans)
+  }
+  for (const event of events) {
+    const from = parseTime(event.start_time)
+    const to = event.end_time ? parseTime(event.end_time) : from + 60
+    add(event.date, from, Math.min(to, 1440))
+    if (to > 1440) add(shiftedDate(event.date, 1), 0, to - 1440)
+  }
+  return days
 }
 
 export function nextStopStart(day: readonly { start_time: string, end_time: string | null }[]): string | null {
@@ -111,4 +131,25 @@ export function datesBetween(start: string, end: string): string[] {
   }
 
   return dates
+}
+
+export function shiftedDate(first: string, days: number): string {
+  const day = parseDate(first)
+  day.setDate(day.getDate() + days)
+  return formatDate(day)
+}
+
+export type Repeat = 'weekly' | 'fortnightly' | 'monthly'
+
+export function recurrence(first: string, every: Repeat, count: number): string[] {
+  const anchor = parseDate(first)
+  if (Number.isNaN(+anchor) || !Number.isInteger(count) || count < 2 || count > 12) return []
+  const result = Array.from({ length: count }, (_, i) => {
+    if (every !== 'monthly') return shiftedDate(first, i * (every === 'weekly' ? 7 : 14))
+    const day = new Date(anchor)
+    day.setMonth(anchor.getMonth() + i + 1, 0)
+    day.setDate(Math.min(day.getDate(), anchor.getDate()))
+    return formatDate(day)
+  })
+  return result.every((date) => date.length === 10) ? result : []
 }

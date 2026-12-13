@@ -4,9 +4,12 @@ import {
   rankBestDays,
   resolveMemberStatus,
   resolveMemberTimeline,
+  suggestSlots,
   type AvailabilityRow,
 } from './freeCount'
-import { ALL_DAY, nextStopStart } from './timeRanges'
+import { ALL_DAY, nextStopStart, formatTime, parseDate, parseTime, recurrence } from './timeRanges'
+import { milestones, minorAmount, settle, yearReview } from '../components/Events'
+import type { BoardItem, GroupData } from './storage'
 
 const date = '2026-12-09'
 const followingDate = '2026-12-10'
@@ -102,5 +105,80 @@ describe('availability counts', () => {
     expect(rankBestDays(rows, ['mai', 'lan'], [date, followingDate], ALL_DAY, 2)).toEqual([
       { date: followingDate, freeCount: 2 },
     ])
+  })
+})
+
+describe('planning tools', () => {
+  it('unlocks only group milestones actually reached', () => {
+    expect(milestones(0,0,0)).toEqual([])
+    expect(milestones(11,4,3).map((m) => m.id)).toEqual(['first','goals'])
+    expect(milestones(12,5,3)).toHaveLength(4)
+  })
+  it('ignores malformed windows and counts only listed members', () => {
+    const rows = [allDayFree,{...allDayFree, member_id:'outsider'}]
+    expect(countFreePeople(rows,['mai'],date)).toBe(1)
+    expect(countFreePeople(rows,['mai'],date,{start_time:'24:00',end_time:'00:00'})).toBe(0)
+    expect(suggestSlots(rows,0,parseDate(date))).toEqual([])
+    expect(suggestSlots(rows,15,parseDate('2026-10-01'))).toEqual([])
+  })
+  it('matches the existing whole-window resolver over randomized overlapping schedules', () => {
+    let seed=123
+    const random = () => ((seed=(seed*16807)%2147483647)%96)
+    const now = parseDate('2026-12-08')
+    const ids=['a','b','c','d']
+    for (let k=0;k<30;k++) {
+      const rows:AvailabilityRow[]=ids.flatMap((member_id) => Array.from({length:4},() => {
+        const start=random()
+        return {member_id,date,start_time:formatTime(start*15),end_time:formatTime(Math.min(96,start+1+random()%20)*15),
+          status: (['busy','free','free','unsure'] as const)[random()%4]}
+      }))
+      const duration = [15,50,60,135][k%4]
+      const actual=suggestSlots(rows,duration,now)[0]
+      const counts=Array.from({length:Math.floor((1440-duration)/15)+1},(_,i) => countFreePeople(rows,ids,date,
+        {start_time:formatTime(i*15),end_time:formatTime(i*15+duration)}))
+      expect(actual?.count ?? 0).toBe(Math.max(...counts))
+      if (actual) expect(counts[parseTime(actual.start_time)/15]).toBe(actual.count)
+    }
+  })
+  it('never suggests the past, a booked overlap, or a time extending into tomorrow', () => {
+    const now = parseDate(date)
+    now.setHours(17,45)
+    const booked = [{date,start_time:'18:00',end_time:'22:30'}]
+    expect(suggestSlots([allDayFree],90,now,booked)).toEqual([{date,start_time:'22:30',end_time:'24:00',count:1}])
+    expect(suggestSlots([allDayFree],91,now,booked)).toEqual([])
+  })
+  it('reserves the rest of an assumed hour across midnight, but allows touching times', () => {
+    const rows = [{ ...allDayFree, date: followingDate, end_time: '01:15' }]
+    const late = { date, start_time: '23:45', end_time: null }
+    const now = parseDate(followingDate)
+    expect(suggestSlots(rows, 30, now, [late], 0)[0]?.start_time).toBe('00:45')
+    expect(suggestSlots(rows, 31, now, [late])).toEqual([])
+    expect(suggestSlots(rows, 30, now, [{ ...late, end_time: '24:00' }], 0)[0]?.start_time).toBe('00:15')
+  })
+  it('repeats from the original anchor and clamps leap days', () => {
+    expect(recurrence('2028-01-31','monthly',3)).toEqual(['2028-01-31','2028-02-29','2028-03-31'])
+    expect(recurrence('2026-12-29','fortnightly',2)).toEqual(['2026-12-29','2027-01-12'])
+    expect(recurrence('2026-06-20','weekly',1)).toEqual([])
+  })
+  it('uses minor units, keeps currencies separate and balances uneven splits', () => {
+    expect(minorAmount('10.01','USD')).toBe(1001)
+    expect(minorAmount('0,08','USD')).toBe(8)
+    expect(minorAmount('1.001','USD')).toBeNull()
+    expect(minorAmount('10.01','VND')).toBeNull()
+    expect(minorAmount('1e3','VND')).toBeNull()
+    expect(minorAmount('0','VND')).toBeNull()
+    const items=[{owner_id:'a',kind:'expense',details:{currency:'VND',people:['c','b','a'],amount:10001}},
+      {owner_id:'b',kind:'expense',details:{currency:'USD',people:['b','a'],amount:111}}] as BoardItem[]
+    expect(settle(items,'VND')).toEqual([{from:'b',to:'a',amount:3334},{from:'c',to:'a',amount:3333}])
+    expect(settle(items,'USD')).toEqual([{from:'a',to:'b',amount:56}])
+  })
+  it('counts elapsed plans only, excludes guessed durations and hides names by default', () => {
+    const base={date, start_time:'12:00',end_time:'13:00',location:'Mơ Coffee'}
+    const data={events:[{...base,id:'a'},{...base,id:'b',end_time:null,location:' mơ coffee  '},
+      {...base,id:'c',date:'2026-12-29'}],members:[{id:'m',name:'Mina'}],
+      rsvps:[{member_id:'m',event_id:'a',response:'going'}]} as GroupData
+    const now=parseDate(followingDate)
+    expect(yearReview(data,2026,now,[])).toMatchObject({total:2,minutes:60,places:1,regular:undefined})
+    expect(yearReview(data,2026,now,['m']).regular).toBe('Mina')
   })
 })

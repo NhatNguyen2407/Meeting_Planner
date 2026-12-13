@@ -6,7 +6,7 @@ import { useLanguage } from '../lib/theme'
 
 type Props = {
   profile: Profile | null
-  onProfile: (profile: Profile) => void
+  onProfile: (profile: Profile | null) => void
 }
 
 function GroupList({ groups }: { groups: Group[] }) {
@@ -38,9 +38,14 @@ export default function Home({ profile, onProfile }: Props) {
   const [retry, setRetry] = useState(0)
   const navigate = useNavigate()
   const profileId = profile?.id
+  const requestDelete = new URLSearchParams(window.location.search).has('delete')
 
   useEffect(() => {
-    if (!profileId) return
+    if (!profileId) {
+      setGroups(null)
+      setName('')
+      return
+    }
     let current = true
     let latest = 0
 
@@ -121,7 +126,46 @@ export default function Home({ profile, onProfile }: Props) {
             )}
           </section>
         </div>
-      ) : <div className="home-profile-setup mt-4"><ProfileSetup onReady={onProfile} /></div>}
+      ) : <div className="home-profile-setup mt-4"><ProfileSetup onReady={onProfile} initialRecovering={requestDelete} /></div>}
+      <ProfilePrivacy key={profile?.id ?? 'guest'} profile={profile} onProfile={onProfile}/>
     </main>
   )
+}
+
+function ProfilePrivacy({profile, onProfile}: Props) {
+  const { t } = useLanguage()
+  const [name,setName] = useState('')
+  const [failed,setFailed] = useState(false)
+  const [busy,setBusy] = useState(false)
+  const params = new URLSearchParams(window.location.search)
+  return <details className="panel tool-section mt-4" open={params.has('delete') || params.has('privacy')}>
+    <summary className="cursor-pointer py-3 font-semibold">{t('Quyền riêng tư và xóa hồ sơ', 'Privacy & profile deletion')}</summary>
+    <div className="tool-stack text-sm">
+      <p>{storage.isLocal ? t('Dữ liệu nằm trong trình duyệt này.', 'Data stays in this browser.') :
+        t('Hangout Planner lưu hồ sơ, nhóm, lịch, phản hồi và nội dung bạn đăng trên Supabase cho đến khi bạn xóa. Không bán dữ liệu hoặc dùng cho quảng cáo.', 'Hangout Planner stores your profile, groups, schedule, responses and contributions on Supabase until removed. We do not sell data or use it for ads.')}</p>
+      <p>{t('Ai có liên kết nhóm đều có thể xem và tham gia. Dùng Công cụ nhóm để giới hạn lịch rảnh, hủy đồng bộ lịch hoặc chọn tham gia tổng kết.',
+        'Anyone with a group link can view and join. Use Group tools to limit schedule visibility, revoke calendar feeds or opt into named recaps.')}</p>
+      <p>{t('Xóa vĩnh viễn hồ sơ sẽ gỡ bạn khỏi các nhóm và xóa lịch riêng, phản hồi, phiếu bầu, ảnh và mục do bạn tạo trong Công cụ nhóm. Nhóm và cuộc hẹn chung được giữ. Bản sao đã chia sẻ bên ngoài vẫn có thể tồn tại.',
+        'Permanent deletion removes your profile, memberships, availability, RSVPs, votes, photos and items you created in Group tools. Shared groups and events remain. Copies shared outside the app may still exist.')}</p>
+      {!profile ? <p>{t('Để xóa hồ sơ, khôi phục bằng mã hồ sơ riêng tư ở trên.', 'To delete an existing profile, recover it above using your private profile code.')}</p> : <>
+        <p className="tool-note">{t('Giữ mã khôi phục trước khi rời hồ sơ trên thiết bị này.', 'Save your recovery code before removing the profile from this device.')}</p>
+        <button className="button justify-self-start" disabled={busy} onClick={() => {storage.forgetProfile(); onProfile(null)}}>
+          {t('Quên hồ sơ trên thiết bị này', 'Forget on this device')}
+        </button>
+        <form className="tools tool-stack w-full" onSubmit={async (e) => {
+          e.preventDefault()
+          if (busy || name!=='@'+profile.username) return
+          setBusy(true)
+          try { await storage.deleteProfile(profile.username); onProfile(null) }
+          catch { setFailed(true); setBusy(false) }
+        }}>
+          <label>{t('Để xóa vĩnh viễn, nhập @', 'To permanently delete, type @')+profile.username}
+            <input className="field" autoComplete="off" autoCapitalize="off" value={name} onChange={(e) => setName(e.target.value)}/>
+          </label>
+          <button type="submit" className="button justify-self-start text-[var(--busy)]" disabled={busy || name!=='@'+profile.username}>{t('Xóa hồ sơ vĩnh viễn','Delete profile permanently')}</button>
+          {failed && <p role="alert">{t('Chưa thể xóa hồ sơ. Thử lại.', 'Could not delete the profile. Try again.')}</p>}
+        </form>
+      </>}
+    </div>
+  </details>
 }
