@@ -492,3 +492,372 @@ grant execute on function public.load_group(uuid), public.replace_availability(u
   to anon;
 
 commit;
+
+-- Planner tools v1. On an existing group/profile installation run from here to the end.
+begin;
+
+-- Only narrow RPCs can reach these tables. Group invitees aren't members yet.
+create table hangout_private.planner_members (
+  member_id uuid primary key references public.members on delete cascade,
+  free_until timestamptz,
+  recap boolean not null default false,
+  private_schedule boolean not null default false,
+  feed_hash bytea unique
+);
+create table hangout_private.planner_groups (
+  group_id uuid primary key references public.groups on delete cascade,
+  theme text not null check (theme in ('plum','jade','blue','rose','clay'))
+);
+
+-- During the pilot, all tools are open. Only a database administrator can grant a pass.
+create table hangout_private.planner_passes (
+  id uuid primary key default gen_random_uuid(),
+  sponsor_id uuid references public.profiles on delete cascade,
+  trip_group_id uuid references public.groups on delete cascade,
+  expires_at timestamptz not null,
+  check (num_nonnulls(sponsor_id, trip_group_id) = 1)
+);
+create index planner_pass_sponsor on hangout_private.planner_passes(sponsor_id, expires_at);
+create index planner_pass_trip on hangout_private.planner_passes(trip_group_id, expires_at);
+create table hangout_private.planner_policy (
+  singleton boolean primary key default true check(singleton),
+  pilot boolean not null default true
+);
+insert into hangout_private.planner_policy default values;
+
+-- A group has one small, ordered board. Photos and individual ballots never travel in a board read.
+create table hangout_private.planner_items (
+  id uuid primary key,
+  group_id uuid not null references public.groups on delete cascade,
+  owner_id uuid not null references public.members on delete cascade,
+  kind text not null check (kind in ('place','goal','poll','match','expense','memory','trip','series')),
+  title text not null check (char_length(btrim(title)) between 1 and 120),
+  details jsonb not null default '{}',
+  created_at timestamptz not null default now(),
+  done_at timestamptz,
+  event_id uuid references public.events on delete cascade
+);
+create index planner_items_group on hangout_private.planner_items(group_id, created_at desc);
+create index planner_items_owner on hangout_private.planner_items(owner_id);
+create index planner_items_event on hangout_private.planner_items(event_id) where event_id is not null;
+create table hangout_private.planner_photos (
+  item_id uuid primary key references hangout_private.planner_items on delete cascade,
+  jpeg bytea not null check (octet_length(jpeg) between 4 and 150000
+    and substring(jpeg from 1 for 3) = decode('ffd8ff','hex'))
+);
+create table hangout_private.planner_ballots (
+  item_id uuid not null references hangout_private.planner_items on delete cascade,
+  member_id uuid not null references public.members on delete cascade,
+  choices integer[] not null,
+  primary key (item_id, member_id)
+);
+create index planner_ballots_member on hangout_private.planner_ballots(member_id);
+
+alter table hangout_private.planner_members enable row level security;
+alter table hangout_private.planner_groups enable row level security;
+alter table hangout_private.planner_passes enable row level security;
+alter table hangout_private.planner_policy enable row level security;
+alter table hangout_private.planner_items enable row level security;
+alter table hangout_private.planner_ballots enable row level security;
+alter table hangout_private.planner_photos enable row level security;
+
+revoke all on table hangout_private.planner_members, hangout_private.planner_groups,
+  hangout_private.planner_passes, hangout_private.planner_policy, hangout_private.planner_items,
+  hangout_private.planner_ballots, hangout_private.planner_photos from public, anon, authenticated;
+
+create function hangout_private.access_level(gid uuid) returns text
+language sql stable security invoker set search_path = '' as $$
+  select case
+    when (select pilot from hangout_private.planner_policy) then 'pilot'
+    when exists (select 1 from hangout_private.planner_passes p join public.members m on m.profile_id = p.sponsor_id
+      where m.group_id = gid and p.expires_at > now()) then 'plus'
+    when exists (select 1 from hangout_private.planner_passes where trip_group_id = gid and expires_at > now()) then 'trip'
+    else 'free' end;
+$$;
+
+-- A member can keep their availability off guest links. Membership still gives access.
+create function hangout_private.visible_members()
+returns setof uuid language sql stable security definer set search_path = '' as $$
+  select m.id from public.members m
+  left join hangout_private.planner_members p on p.member_id = m.id
+  where m.group_id = (select hangout_private.request_group_id()) and (
+    p.private_schedule is not true or exists (
+      select 1 from public.members me where me.group_id = (select hangout_private.request_group_id())
+      and me.profile_id = (select hangout_private.current_profile_id())
+    )
+  );
+$$;
+alter policy availability_read on public.availability using (
+  member_id in (select hangout_private.visible_members())
+);
+
+create function hangout_private.planner_board(gid uuid, me uuid) returns jsonb
+language sql stable security invoker set search_path = '' as $$
+  with polls as (
+    select i.id, count(b.member_id)::integer as voters,
+      (array_agg(to_jsonb(b.choices)) filter (where b.member_id = me))[1] as mine
+    from hangout_private.planner_items i left join hangout_private.planner_ballots b on b.item_id=i.id
+    where i.group_id=gid and i.kind in ('match','poll') group by i.id
+  ), tally as (
+    select b.item_id, n, count(*) as votes from hangout_private.planner_ballots b
+    join polls on polls.id = b.item_id cross join lateral unnest(b.choices) n group by b.item_id, n
+  )
+  select jsonb_build_object(
+    'level', hangout_private.access_level(gid),
+    'theme', coalesce((select theme from hangout_private.planner_groups where group_id=gid), 'plum'),
+    'feed', coalesce((select feed_hash is not null from hangout_private.planner_members where member_id=me), false),
+    'private_schedule', coalesce((select private_schedule from hangout_private.planner_members where member_id=me), false),
+    'members', coalesce((select jsonb_agg(jsonb_build_object('id', m.id, 'recap', p.recap,
+        'free_until', case when p.free_until > now() then p.free_until end) order by m.id)
+      from public.members m join hangout_private.planner_members p on p.member_id=m.id
+      where m.group_id=gid and (p.free_until>now() or p.recap)), '[]'),
+    'items', coalesce((select jsonb_agg(to_jsonb(i) || jsonb_build_object(
+      'photo', ph.item_id is not null, 'mine', p.mine, 'voters', coalesce(p.voters,0),
+      'counts', case when p.id is null then '[]'::jsonb else (
+        select jsonb_agg(case when i.kind='poll' then coalesce(t.votes,0)
+          when p.mine is not null and p.voters>=2 and t.votes=p.voters then 1 else 0 end order by idx)
+        from generate_series(0,jsonb_array_length(i.details->'options')-1) idx
+        left join tally t on t.item_id=i.id and t.n=idx) end
+      ) order by i.created_at desc,i.id)
+      from hangout_private.planner_items i
+      left join polls p on p.id=i.id
+      left join hangout_private.planner_photos ph on ph.item_id=i.id
+      where i.group_id=gid), '[]')
+  );
+$$;
+
+-- Holding the group lock makes quota checks, poll closure and batch writes atomic.
+create function hangout_private.group_tools(p_action text, p_data jsonb) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  gid uuid := hangout_private.request_group_id();
+  profile uuid := hangout_private.current_profile_id();
+  me uuid;
+  target uuid := (p_data->>'id')::uuid;
+  item hangout_private.planner_items%rowtype;
+  feature text := p_data->>'kind';
+  title_text text := btrim(p_data->>'title');
+  info jsonb := '{}';
+  event_key uuid;
+  n int;
+  paid boolean;
+  tier text;
+  ballot int[];
+  ids uuid[];
+begin
+  if gid is null or profile is null then raise insufficient_privilege; end if;
+  if p_action is null or jsonb_typeof(p_data) is distinct from 'object' or octet_length(p_data::text)>230000 then
+    raise exception 'invalid_request' using errcode='22023';
+  end if;
+  select id into me from public.members where group_id=gid and profile_id=profile;
+  if me is null then raise insufficient_privilege; end if;
+
+  if p_action='read' then return hangout_private.planner_board(gid,me); end if;
+  if p_action='photo' then
+    return (select jsonb_build_object('jpeg',replace(encode(ph.jpeg,'base64'),E'\n',''))
+      from hangout_private.planner_photos ph join hangout_private.planner_items i on i.id=ph.item_id
+      where i.group_id=gid and i.id=target);
+  end if;
+  -- Members may withdraw their personal signals or calendar links even in an archive.
+  if p_action in ('privacy','stop','revoke') then
+    perform 1 from public.groups where id=gid for share;
+  elsif not hangout_private.lock_active_group() then raise insufficient_privilege; end if;
+  perform pg_advisory_xact_lock(hashtextextended(gid::text,1));
+  perform 1 from public.members where id=me and group_id=gid and profile_id=profile for share;
+  if not found then raise insufficient_privilege; end if;
+  tier := hangout_private.access_level(gid);
+  paid := tier in ('pilot','plus');
+  if p_action in ('free','stop','privacy','feed','revoke') then
+    insert into hangout_private.planner_members(member_id) values(me) on conflict do nothing;
+    if p_action='free' then
+      n := (p_data->>'minutes')::int;
+      if n is null or n not in (30,60,120,180) then raise exception 'invalid_duration' using errcode='22023'; end if;
+      update hangout_private.planner_members set free_until=statement_timestamp()+make_interval(mins=>n) where member_id=me;
+    elsif p_action='stop' then
+      update hangout_private.planner_members set free_until=null where member_id=me;
+    elsif p_action='privacy' then
+      update hangout_private.planner_members set
+        private_schedule=coalesce((p_data->>'private_schedule')::boolean,private_schedule),
+        recap=coalesce((p_data->>'recap')::boolean,recap) where member_id=me;
+    elsif p_action='feed' then
+      if not paid or coalesce(p_data->>'token','') !~ '^[0-9a-f]{64}$' then raise insufficient_privilege; end if;
+      update hangout_private.planner_members set feed_hash=sha256(decode(p_data->>'token','hex')) where member_id=me;
+    else
+      update hangout_private.planner_members set feed_hash=null where member_id=me;
+    end if;
+  elsif p_action='theme' then
+    if not paid and (p_data->>'theme') not in ('plum','jade') then raise insufficient_privilege; end if;
+    insert into hangout_private.planner_groups values(gid,p_data->>'theme')
+      on conflict(group_id) do update set theme=excluded.theme;
+  elsif p_action in ('vote','done','remove') then
+    select * into item from hangout_private.planner_items where group_id=gid and id=target for update;
+    if not found then raise insufficient_privilege; end if;
+    if p_action='remove' then
+      if item.owner_id<>me then raise insufficient_privilege; end if;
+      delete from hangout_private.planner_items where id=target;
+    elsif p_action='done' then
+      if item.kind not in ('goal','place') and (item.kind not in ('poll','match') or item.owner_id<>me) then
+        raise insufficient_privilege;
+      end if;
+      update hangout_private.planner_items set done_at=case when (p_data->>'done')::boolean then coalesce(done_at,now()) end
+        where id=target;
+    else
+      if item.kind not in ('poll','match') or item.done_at is not null then raise insufficient_privilege; end if;
+      if jsonb_typeof(p_data->'choices') is distinct from 'array' or jsonb_array_length(p_data->'choices')>10 then
+        raise exception 'invalid_choices' using errcode='22023';
+      end if;
+      ballot := array(select distinct x::int from jsonb_array_elements_text(p_data->'choices') x order by 1);
+      if (item.kind='poll' and cardinality(ballot)<>1) or exists (select from unnest(ballot) c
+        where c is null or c<0 or c>=jsonb_array_length(item.details->'options')) then
+        raise exception 'invalid_choices' using errcode='22023';
+      end if;
+      insert into hangout_private.planner_ballots values(target,me,ballot)
+        on conflict(item_id,member_id) do update set choices=excluded.choices;
+    end if;
+  elsif p_action='add' then
+    if target is null or title_text is null or char_length(title_text) not between 1 and 120 then
+      raise exception 'invalid_item' using errcode='22023';
+    end if;
+    if exists (select from hangout_private.planner_items where id=target and group_id=gid and owner_id=me and kind=feature) then
+      return hangout_private.planner_board(gid,me);
+    end if;
+    if (select count(*) from hangout_private.planner_items where group_id=gid)>=500 then
+      raise exception 'board_full' using errcode='54000';
+    end if;
+    if feature in ('match','poll') then
+      if jsonb_typeof(p_data->'options') is distinct from 'array' or jsonb_array_length(p_data->'options') not between 2 and 10
+        or exists(select from jsonb_array_elements(p_data->'options') x where jsonb_typeof(x)<>'string')
+        or exists(select from jsonb_array_elements_text(p_data->'options') x where char_length(btrim(x)) not between 1 and 80)
+        or (select count(distinct lower(btrim(x))) from jsonb_array_elements_text(p_data->'options') x)<>jsonb_array_length(p_data->'options')
+      then raise exception 'invalid_options' using errcode='22023'; end if;
+      info:=jsonb_build_object('options',p_data->'options');
+    elsif feature='place' then
+      n := (p_data->>'cost')::int;
+      if n is null or n not between 0 and 2 or char_length(coalesce(p_data->>'map',''))>1024
+        or (p_data->>'map' is not null and p_data->>'map' !~* '^https?://[^/@[:space:]\\]+(/[^[:space:]\\]*)?$') then
+        raise exception 'invalid_place' using errcode='22023';
+      end if;
+      info:=jsonb_build_object('cost',n,'map',p_data->>'map');
+    elsif feature='expense' then
+      if tier='free' then raise insufficient_privilege; end if;
+      if coalesce(p_data->>'currency','') not in ('VND','USD') or coalesce(p_data->>'amount','') !~ '^[1-9][0-9]{0,11}$'
+        or jsonb_typeof(p_data->'people') is distinct from 'array' or jsonb_array_length(p_data->'people') not between 1 and 100 then
+        raise exception 'invalid_expense' using errcode='22023';
+      end if;
+      ids:=array(select distinct x::uuid from jsonb_array_elements_text(p_data->'people') x order by 1);
+      if cardinality(ids)<>(select count(*) from public.members where id=any(ids) and group_id=gid) then raise insufficient_privilege; end if;
+      info:=jsonb_build_object('currency',p_data->>'currency','amount',(p_data->>'amount')::bigint,'people',ids);
+    elsif feature='memory' then
+      select id into event_key from public.events where group_id=gid and id=(p_data->>'event_id')::uuid and date<=current_date+1 for share;
+      if not found then raise insufficient_privilege; end if;
+      if (select count(*) from hangout_private.planner_items where group_id=gid and kind='memory')>=
+        (case when paid then 100 else 10 end) then raise exception 'memory_limit' using errcode='54000'; end if;
+    elsif feature in ('trip','series') then
+      if (feature='series' and not paid) or tier='free' then raise insufficient_privilege; end if;
+      if jsonb_typeof(p_data->'events') is distinct from 'array' or jsonb_array_length(p_data->'events') not between 2 and 21 then
+        raise exception 'invalid_itinerary' using errcode='22023';
+      end if;
+      with inserted as (
+        insert into public.events(id,group_id,title,date,start_time,end_time,location,map_link,notes)
+        select e.id,gid,btrim(e.title),e.date,e.start_time,e.end_time,coalesce(e.location,''),e.map_link,coalesce(e.notes,'')
+        from jsonb_to_recordset(p_data->'events') e(id uuid,title text,date date,start_time text,end_time text,location text,map_link text,notes text)
+        where char_length(e.title)<=120 and char_length(coalesce(e.notes,''))<=2000 and char_length(coalesce(e.location,''))<=250
+          and char_length(coalesce(e.map_link,''))<=1024 and e.date between date '0001-01-01' and date '9999-12-31'
+        returning id,date,start_time
+      ) select array_agg(id order by date,start_time) into ids from inserted;
+      if cardinality(ids) is distinct from jsonb_array_length(p_data->'events') then
+        raise exception 'invalid_itinerary' using errcode='22023';
+      end if;
+      info:=jsonb_build_object('event_ids',ids);
+    elsif feature is distinct from 'goal' then
+      raise exception 'invalid_kind' using errcode='22023';
+    end if;
+    insert into hangout_private.planner_items(id,group_id,owner_id,kind,title,details,event_id)
+      values(target,gid,me,feature,title_text,info,event_key);
+    if feature='memory' and p_data->>'jpeg' is not null then
+      insert into hangout_private.planner_photos values(target,decode(p_data->>'jpeg','base64'));
+    end if;
+  else
+    raise exception 'unknown_action' using errcode='22023';
+  end if;
+  return hangout_private.planner_board(gid,me);
+end;
+$$;
+
+create function public.group_tools(p_action text, p_data jsonb) returns jsonb
+language sql security invoker set search_path = '' as $$
+  select hangout_private.group_tools(p_action,p_data);
+$$;
+
+-- Only the holder of the profile proof can delete it. Shared events and groups remain.
+create function hangout_private.delete_profile(p_username text) returns boolean
+language plpgsql security definer set search_path = '' as $$
+declare
+  actor uuid := hangout_private.current_profile_id();
+begin
+  perform 1 from public.profiles where id=actor and username=p_username for update;
+  if not found then raise insufficient_privilege; end if;
+  update public.groups set creator_profile_id=null where creator_profile_id=actor;
+  delete from public.members where profile_id=actor;
+  delete from public.profiles where id=actor;
+  return true;
+end;
+$$;
+create function public.delete_profile(p_username text) returns boolean
+language sql security invoker set search_path = '' as $$
+  select hangout_private.delete_profile(p_username);
+$$;
+
+-- PostgREST's media handler makes the subscription usable by ordinary calendar clients.
+-- The link is a separate random capability. It never contains the profile proof or a group invite.
+create domain public."*/*" as bytea;
+create function hangout_private.ical_text(s text) returns text
+language sql immutable strict set search_path = '' as $$
+  select regexp_replace(replace(replace(replace(regexp_replace(replace(left(s,500),E'\\',E'\\\\'),
+    E'[\\r\\n]+',E'\\\\n','g'),';',E'\\;'),',',E'\\,'),chr(9),' '),
+    '(.{15})(?=.)',E'\\1\r\n ','g');
+$$;
+
+create function hangout_private.planner_calendar(access text) returns bytea
+language plpgsql stable security definer set search_path = '' as $$
+declare
+  gid uuid;
+  who uuid;
+  lines text;
+  crlf constant text := E'\r\n';
+begin
+  if access is null or access !~ '^[0-9a-f]{64}$' then raise insufficient_privilege; end if;
+  select m.group_id,m.id into gid,who from hangout_private.planner_members p
+    join public.members m on m.id=p.member_id join public.groups g on g.id=m.group_id
+    where p.feed_hash=sha256(decode(access,'hex')) and g.archived_at is null;
+  if who is null or hangout_private.access_level(gid) not in ('pilot','plus') then raise insufficient_privilege; end if;
+  perform set_config('response.headers','[{"Content-Type":"text/calendar; charset=utf-8"},{"Cache-Control":"no-store"},{"Content-Disposition":"inline; filename=hangouts.ics"}]',true);
+  select string_agg(concat_ws(crlf,
+    'BEGIN:VEVENT','UID:'||e.id||'@hangout-planner',
+    'DTSTAMP:'||to_char(now() at time zone 'UTC','YYYYMMDD"T"HH24MISS"Z"'),
+    'DTSTART:'||to_char(e.date+e.start_time::time,'YYYYMMDD"T"HH24MISS'),
+    'DTEND:'||to_char(case when e.end_time is null then e.date+e.start_time::time+interval '1 hour'
+      when e.end_time='24:00' then e.date+interval '1 day' else e.date+e.end_time::time end,'YYYYMMDD"T"HH24MISS'),
+    'SUMMARY:'||hangout_private.ical_text(e.title),'LOCATION:'||hangout_private.ical_text(e.location),'END:VEVENT'
+  ),crlf order by e.date,e.start_time,e.id) into lines
+  from public.events e join public.rsvps r on r.event_id=e.id
+  where e.group_id=gid and r.member_id=who and r.response='going';
+  return convert_to(concat_ws(crlf,'BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Hangout Planner//Events//EN',
+    'CALSCALE:GREGORIAN',lines,'END:VCALENDAR',''),'UTF8');
+end;
+$$;
+create function public.planner_calendar(access text) returns public."*/*"
+language sql stable security invoker set search_path = '' as $$
+  select hangout_private.planner_calendar(access)::public."*/*";
+$$;
+
+revoke all on function hangout_private.access_level(uuid), hangout_private.visible_members(),
+  hangout_private.planner_board(uuid,uuid), hangout_private.group_tools(text,jsonb),
+  hangout_private.ical_text(text), hangout_private.planner_calendar(text), hangout_private.delete_profile(text),
+  public.group_tools(text,jsonb), public.planner_calendar(text), public.delete_profile(text)
+  from public, anon, authenticated;
+grant execute on function hangout_private.visible_members(), hangout_private.group_tools(text,jsonb),
+  hangout_private.delete_profile(text), hangout_private.planner_calendar(text),
+  public.group_tools(text,jsonb), public.planner_calendar(text), public.delete_profile(text) to anon;
+notify pgrst, 'reload schema';
+commit;
