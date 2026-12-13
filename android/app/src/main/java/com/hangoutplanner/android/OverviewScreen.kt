@@ -903,8 +903,11 @@ private fun MatchPicks(state: ToolState, entry: GroupItem, saved: () -> Unit) {
             }
         }
     } else {
+        val choices = picks.indices.filter { picks[it] == '1' }
+        Text(if (choices.isEmpty()) lang.text("Bạn chưa thích lựa chọn nào.", "No favorites this round.")
+            else choices.joinToString(" · ") { entry.options[it] })
         Button(enabled = !state.busy, onClick = {
-            state.send("vote", "id" to entry.id, "choices" to picks.indices.filter { picks[it] == '1' }) {
+            state.send("vote", "id" to entry.id, "choices" to choices) {
                 picks = ""
                 saved()
             }
